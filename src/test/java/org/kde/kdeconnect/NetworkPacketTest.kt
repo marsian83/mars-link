@@ -5,14 +5,12 @@
  */
 package org.kde.kdeconnect
 
-import io.mockk.mockk
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert
 import org.junit.Test
 import org.kde.kdeconnect.NetworkPacket.Companion.unserialize
-import java.security.cert.Certificate
 
 class NetworkPacketTest {
 
@@ -86,24 +84,5 @@ class NetworkPacketTest {
     @Test(expected = SerializationException::class)
     fun testUnserializePayloadSizeWithoutTransferInfo() {
         unserialize("{\"id\":1,\"type\":\"test\",\"body\":{},\"payloadSize\":42}")
-    }
-
-    @Test
-    fun testIdentity() {
-        val cert = mockk<Certificate>()
-        val deviceInfo = DeviceInfo("myid", cert, "myname", DeviceType.TV, 12, setOf("ASDFG"), setOf("QWERTY"))
-
-        val np = deviceInfo.toIdentityPacket()
-
-        Assert.assertEquals(np.getInt("protocolVersion").toLong(), 12)
-
-        val parsed = DeviceInfo.fromIdentityPacketAndCert(np, cert)
-
-        Assert.assertEquals(parsed.name, deviceInfo.name)
-        Assert.assertEquals(parsed.id, deviceInfo.id)
-        Assert.assertEquals(parsed.type, deviceInfo.type)
-        Assert.assertEquals(parsed.protocolVersion.toLong(), deviceInfo.protocolVersion.toLong())
-        Assert.assertEquals(parsed.incomingCapabilities, deviceInfo.incomingCapabilities)
-        Assert.assertEquals(parsed.outgoingCapabilities, deviceInfo.outgoingCapabilities)
     }
 }

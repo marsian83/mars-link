@@ -13,12 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.bouncycastle.util.Arrays
-import org.kde.kdeconnect.helpers.security.SslHelper
 import org.kde.kdeconnect_tp.R
-import java.security.MessageDigest
-import java.security.cert.Certificate
-import java.util.Formatter
 import kotlin.time.Duration.Companion.seconds
 
 class PairingHandler(private val device: Device, private val callback: PairingCallback, var state: PairState) {
@@ -113,18 +108,6 @@ class PairingHandler(private val device: Device, private val callback: PairingCa
                     callback.unpaired(device)
                 }
             }
-        }
-    }
-
-    fun verificationKey(): String? {
-        return if (device.protocolVersion >= 8) {
-            if (state != PairState.Requested && state != PairState.RequestedByPeer) {
-                null
-            } else {
-                getVerificationKey(SslHelper.certificate, device.certificate, pairingTimestamp)
-            }
-        } else {
-            getVerificationKeyV7(SslHelper.certificate, device.certificate)
         }
     }
 
@@ -242,33 +225,6 @@ class PairingHandler(private val device: Device, private val callback: PairingCa
 
     companion object {
         private const val allowedTimestampDifferenceSeconds = 1_800 // 30 minutes
-
-        // Concatenate in a deterministic order so on both devices the result is the same
-        private fun sortedConcat(a: ByteArray, b: ByteArray): ByteArray {
-            return if (Arrays.compareUnsigned(a, b) < 0) {
-                b + a
-            } else {
-                a + b
-            }
-        }
-
-        private fun humanReadableHash(bytes: ByteArray): String {
-            val hash = MessageDigest.getInstance("SHA-256").digest(bytes)
-            val formatter = Formatter()
-            for (value in hash) {
-                formatter.format("%02x", value)
-            }
-            return formatter.toString().substring(0, 8).uppercase()
-        }
-        fun getVerificationKey(certificateA: Certificate, certificateB: Certificate, timestamp: Long): String {
-            val certsConcat = sortedConcat(certificateA.publicKey.encoded, certificateB.publicKey.encoded)
-            return humanReadableHash(certsConcat + timestamp.toString().toByteArray())
-        }
-
-        fun getVerificationKeyV7(certificateA: Certificate, certificateB: Certificate): String {
-            val certsConcat = sortedConcat(certificateA.publicKey.encoded, certificateB.publicKey.encoded)
-            return humanReadableHash(certsConcat)
-        }
     }
 
 }

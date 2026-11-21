@@ -6,23 +6,20 @@
 package org.kde.kdeconnect.helpers
 
 import android.content.Context
-import android.os.Build
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.edit
-import androidx.preference.PreferenceManager
 import org.kde.kdeconnect_tp.R
 
 object NotificationHelper {
     fun initializeChannels(context: Context) {
         val persistentChannel = NotificationChannelCompat.Builder(Channels.PERSISTENT, NotificationManagerCompat.IMPORTANCE_MIN)
-            .setName(context.getString(R.string.notification_channel_persistent))
+            .setName(context.getString(R.string.mars_channel_link))
             .build()
         val defaultChannel = NotificationChannelCompat.Builder(Channels.DEFAULT, NotificationManagerCompat.IMPORTANCE_DEFAULT)
             .setName(context.getString(R.string.notification_channel_default))
             .build()
         val mediaChannel = NotificationChannelCompat.Builder(Channels.MEDIA_CONTROL, NotificationManagerCompat.IMPORTANCE_LOW)
-            .setName(context.getString(R.string.notification_channel_media_control))
+            .setName(context.getString(R.string.mars_channel_media))
             .build()
         val fileTransferDownloadChannel = NotificationChannelCompat.Builder(Channels.FILETRANSFER_DOWNLOAD, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName(context.getString(R.string.notification_channel_filetransfer))
@@ -40,12 +37,6 @@ object NotificationHelper {
             .setName(context.getString(R.string.notification_channel_filetransfer_error))
             .setVibrationEnabled(false)
             .build()
-        val receiveNotificationChannel = NotificationChannelCompat.Builder(Channels.RECEIVENOTIFICATION, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-            .setName(context.getString(R.string.notification_channel_receivenotification))
-            .build()
-        val  highPriorityChannel= NotificationChannelCompat.Builder(Channels.HIGHPRIORITY, NotificationManagerCompat.IMPORTANCE_HIGH)
-            .setName(context.getString(R.string.notification_channel_high_priority))
-            .build()
         /* This notification should be highly visible *only* if the user looks at their phone */
         /* It should not be a distraction. It should be a convenient button to press          */
         val continueWatchingChannel = NotificationChannelCompat.Builder(Channels.CONTINUEWATCHING, NotificationManagerCompat.IMPORTANCE_HIGH)
@@ -54,33 +45,27 @@ object NotificationHelper {
             .setLightsEnabled(false)
             .setSound(null, null)
             .build()
+        val displayChannel = NotificationChannelCompat.Builder(Channels.DISPLAY, NotificationManagerCompat.IMPORTANCE_HIGH)
+            .setName(context.getString(R.string.mars_channel_display))
+            .build()
+        val soundChannel = NotificationChannelCompat.Builder(Channels.SOUND, NotificationManagerCompat.IMPORTANCE_HIGH)
+            .setName(context.getString(R.string.mars_channel_sound))
+            .build()
+        val linksChannel = NotificationChannelCompat.Builder(Channels.LINKS, NotificationManagerCompat.IMPORTANCE_HIGH)
+            .setName(context.getString(R.string.mars_channel_links))
+            .build()
         val channels = listOf(
             persistentChannel,
             defaultChannel, mediaChannel, fileTransferDownloadChannel, fileTransferDownloadCompleteChannel, fileTransferUploadChannel,
-            fileTransferErrorChannel, receiveNotificationChannel, highPriorityChannel,
-            continueWatchingChannel
+            fileTransferErrorChannel,
+            continueWatchingChannel, displayChannel, soundChannel, linksChannel
         )
 
         val nm = NotificationManagerCompat.from(context)
 
         nm.createNotificationChannelsCompat(channels)
 
-        // Delete any notification channels which weren't added.
-        // Use this to deprecate old channels.
         nm.deleteUnlistedNotificationChannels(channels.map { channel -> channel.id })
-    }
-
-    fun setPersistentNotificationEnabled(context: Context, enabled: Boolean) {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        prefs.edit { putBoolean("persistentNotification", enabled) }
-    }
-
-    fun isPersistentNotificationEnabled(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            return true
-        }
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        return prefs.getBoolean("persistentNotification", false)
     }
 
     object Channels {
@@ -93,8 +78,9 @@ object NotificationHelper {
         const val FILETRANSFER_ERROR: String = "filetransfer_error"
         const val FILETRANSFER_COMPLETE: String = "filetransfer_complete"
 
-        const val RECEIVENOTIFICATION: String = "receive"
-        const val HIGHPRIORITY: String = "highpriority"
         const val CONTINUEWATCHING: String = "continuewatching"
+        const val DISPLAY: String = "display"
+        const val SOUND: String = "sound"
+        const val LINKS: String = "links"
     }
 }

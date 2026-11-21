@@ -6,12 +6,13 @@
 package org.kde.kdeconnect.plugins.clipboard
 
 import android.Manifest
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
@@ -20,7 +21,6 @@ import org.kde.kdeconnect.NetworkPacket
 import org.kde.kdeconnect.plugins.Plugin
 import org.kde.kdeconnect.plugins.PluginFactory.LoadablePlugin
 import org.kde.kdeconnect.plugins.clipboard.ClipboardListener.ClipboardObserver
-import org.kde.kdeconnect.ui.PluginSettingsFragment
 import org.kde.kdeconnect_tp.R
 
 @LoadablePlugin
@@ -31,19 +31,14 @@ class ClipboardPlugin : Plugin() {
     override val description: String
         get() = context.resources.getString(R.string.pref_plugin_clipboard_desc)
 
-    override val hasSettings: Boolean = true
-
     override val settingsScope = SettingsScope.PER_DEVICE
-
-    override fun getSettingsFragment(activity: Activity): PluginSettingsFragment {
-        return PluginSettingsFragment.newInstance(pluginKey, device.deviceId, R.xml.clipboardplugin_preferences)
-    }
 
     override fun onPacketReceived(np: NetworkPacket): Boolean {
         val content = np.getString("content")
         when (np.type) {
             (PACKET_TYPE_CLIPBOARD) -> {
                 ClipboardListener.instance(context).setText(content)
+                if (np.getBoolean(ANNOUNCE, false)) announce()
                 return true
             }
             (PACKET_TYPE_CLIPBOARD_CONNECT) -> {
@@ -59,6 +54,11 @@ class ClipboardPlugin : Plugin() {
             }
             else -> throw UnsupportedOperationException("Unknown packet type: ${np.type}")
         }
+    }
+
+    private fun announce() {
+        val text = context.getString(R.string.mars_copied_from, device.name)
+        Handler(Looper.getMainLooper()).post { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
     }
 
     private val observer: ClipboardObserver = object : ClipboardObserver {
@@ -113,41 +113,6 @@ class ClipboardPlugin : Plugin() {
 
     override val outgoingPacketTypes: Array<String> = arrayOf(PACKET_TYPE_CLIPBOARD, PACKET_TYPE_CLIPBOARD_CONNECT)
 
-    override fun getUiButtons(): List<PluginUiButton> {
-        return if (!canSyncAutomatically(context)) {
-            listOf(PluginUiButton(context.getString(R.string.send_clipboard), R.drawable.ic_baseline_content_paste_24) { _: Activity? ->
-                userInitiatedSendClipboard()
-            })
-        } else {
-            emptyList()
-        }
-    }
-
-    override fun getUiMenuEntries(): List<PluginUiMenuEntry> {
-        return if (canSyncAutomatically(context)) {
-            // If automatic sync is supported, add the manual action less prominently, as a menu entry instead of a button.
-            listOf(PluginUiMenuEntry(context.getString(R.string.send_clipboard)) { _: Activity? ->
-                userInitiatedSendClipboard()
-            })
-        } else {
-            emptyList()
-        }
-    }
-
-    private fun userInitiatedSendClipboard() {
-        if (isDeviceInitialized) {
-            val clipboardManager = context.getSystemService<ClipboardManager>()!!
-            val item: ClipData.Item
-            if (clipboardManager.hasPrimaryClip()) {
-                item = clipboardManager.primaryClip!!.getItemAt(0)
-                val content = item.coerceToText(this.context).toString()
-                // Don't check if the content is sensitive, just send it
-                this.propagateClipboard(content)
-                Toast.makeText(this.context, R.string.pref_plugin_clipboard_sent, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
     companion object {
         /**
          * Packet containing just clipboard contents, sent when a device updates its clipboard.
@@ -176,6 +141,7 @@ class ClipboardPlugin : Plugin() {
          * }
          */
         private const val PACKET_TYPE_CLIPBOARD_CONNECT = "kdeconnect.clipboard.connect"
+        private const val ANNOUNCE = "announce"
 
         fun canSyncAutomatically(context: Context): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

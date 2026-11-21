@@ -6,19 +6,13 @@ import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import android.graphics.Rect
-import android.hardware.display.DisplayManager
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
-import android.util.DisplayMetrics
 import android.util.Log
-import android.view.Display
-import android.view.Surface
 import androidx.annotation.WorkerThread
 import androidx.core.content.edit
-import androidx.core.content.getSystemService
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -46,11 +40,10 @@ object Face : WallpaperManager.OnColorsChangedListener {
     private const val PICTURE_SOURCE = "picture_source"
     private const val PICTURE_HASH = "picture_hash"
     private const val PICTURE_FILE = "face.jpg"
-    private const val LONG_SIDE = 480
-    private const val QUALITY = 80
+    private const val LONG_SIDE = 960
+    private const val QUALITY = 85
     private const val HASH_BYTES = 8
     private const val RGB = 0xffffff
-    private const val PHONE_ASPECT = 9f / 19.5f
 
     private var app: Context? = null
 
@@ -121,12 +114,11 @@ object Face : WallpaperManager.OnColorsChangedListener {
     private fun picture(context: Context, wallpapers: WallpaperManager, colours: List<String>): String? {
         val preferences = preferences(context)
         val file = File(context.filesDir, PICTURE_FILE)
-        val aspect = screenAspect(context)
-        val source = "${colours.joinToString(",")}@$LONG_SIDE/$aspect"
+        val source = "${colours.joinToString(",")}@$LONG_SIDE"
         if (preferences.getString(PICTURE_SOURCE, null) == source && file.exists()) {
             return preferences.getString(PICTURE_HASH, null)
         }
-        val bytes = runCatching { encoded(wallpapers, aspect) }
+        val bytes = runCatching { encoded(wallpapers) }
             .onFailure { Log.w(TAG, "the wallpaper could not be read", it) }
             .getOrNull() ?: return null
         file.writeBytes(bytes)
@@ -138,42 +130,20 @@ object Face : WallpaperManager.OnColorsChangedListener {
         return hash
     }
 
-    private fun encoded(wallpapers: WallpaperManager, aspect: Float): ByteArray? {
+    private fun encoded(wallpapers: WallpaperManager): ByteArray? {
         val descriptor = wallpapers.getWallpaperFile(WallpaperManager.FLAG_SYSTEM) ?: return null
         val source = ImageDecoder.createSource {
             AssetFileDescriptor(descriptor, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
         }
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            val width = info.size.width
-            val height = info.size.height
-            val wider = width.toFloat() / height > aspect
-            val cropWidth = if (wider) height * aspect else width.toFloat()
-            val cropHeight = if (wider) height.toFloat() else width / aspect
-            val scale = min(1f, LONG_SIDE / max(cropWidth, cropHeight))
-            val shownWidth = (width * scale).roundToInt()
-            val shownHeight = (height * scale).roundToInt()
-            val left = ((shownWidth - cropWidth * scale) / 2).roundToInt()
-            val top = ((shownHeight - cropHeight * scale) / 2).roundToInt()
-            decoder.setTargetSize(shownWidth, shownHeight)
-            decoder.crop = Rect(left, top, shownWidth - left, shownHeight - top)
+            val scale = min(1f, LONG_SIDE.toFloat() / max(info.size.width, info.size.height))
+            decoder.setTargetSize((info.size.width * scale).roundToInt(), (info.size.height * scale).roundToInt())
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
         val out = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, out)
         bitmap.recycle()
         return out.toByteArray()
-    }
-
-    private fun screenAspect(context: Context): Float {
-        val display = context.getSystemService<DisplayManager>()?.getDisplay(Display.DEFAULT_DISPLAY)
-            ?: return PHONE_ASPECT
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        display.getRealMetrics(metrics)
-        val turned = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
-        val naturalWidth = if (turned) metrics.heightPixels else metrics.widthPixels
-        val naturalHeight = if (turned) metrics.widthPixels else metrics.heightPixels
-        return if (naturalHeight > 0) naturalWidth.toFloat() / naturalHeight else PHONE_ASPECT
     }
 
     private fun hash(bytes: ByteArray): String =

@@ -5,23 +5,16 @@
  */
 package org.kde.kdeconnect.plugins
 
-import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.CallSuper
-import androidx.annotation.DrawableRes
 import androidx.annotation.EmptySuper
-import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
-import androidx.fragment.app.DialogFragment
-import androidx.preference.PreferenceManager
 import org.kde.kdeconnect.Device
 import org.kde.kdeconnect.NetworkPacket
-import org.kde.kdeconnect.ui.AlertDialogFragment
-import org.kde.kdeconnect.ui.PermissionsAlertDialogFragment
-import org.kde.kdeconnect.ui.PluginSettingsFragment
+import org.kde.kdeconnect.helpers.defaultPreferences
 import org.kde.kdeconnect_tp.R
 
 /**
@@ -47,22 +40,9 @@ abstract class Plugin {
         if (device != null) {
             this.device = device
             this.preferences = sharedPreferencesName?.let { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
-                ?: PreferenceManager.getDefaultSharedPreferences(context)
+                ?: context.defaultPreferences()
         }
     }
-
-    data class PluginUiButton(val name: String, @get:DrawableRes val iconRes: Int, val onClick: (parentActivity: Activity) -> Unit)
-    data class PluginUiMenuEntry(val name: String, val onClick: (parentActivity: Activity) -> Unit)
-
-    /**
-     * Return entries to display as buttons in the Device main view
-     */
-    open fun getUiButtons(): List<PluginUiButton> = listOf()
-
-    /**
-     * Return entries to display in the context menu instead of the main view
-     */
-    open fun getUiMenuEntries(): List<PluginUiMenuEntry> = listOf()
 
     /**
      * Name of the SharedPreferences file selected by [settingsScope],
@@ -133,11 +113,6 @@ abstract class Plugin {
      */
     open val isEnabledByDefault: Boolean = true
 
-    /**
-     * Return true if this plugin needs a specific UI settings.
-     */
-    open val hasSettings: Boolean = false
-
     enum class SettingsScope {
         /** Settings are stored in the app-wide default SharedPreferences, shared with other plugins */
         @Deprecated("Use PER_PLUGIN or PER_DEVICE for new plugins")
@@ -149,20 +124,9 @@ abstract class Plugin {
     }
 
     /**
-     * Where this plugin's settings are stored. Both [preferences] and the
-     * PluginSettingsFragment use the SharedPreferences file this selects.
+     * Where this plugin's settings are stored.
      */
     open val settingsScope: SettingsScope = SettingsScope.PER_PLUGIN
-
-    /**
-     * If hasSettings is true, this will be called when the user wants to access this plugin's
-     * preferences.
-     *
-     * @return The PluginSettingsFragment used to display this plugin's settings
-     */
-    open fun getSettingsFragment(activity: Activity): PluginSettingsFragment {
-        throw RuntimeException("Plugin doesn't reimplement getSettingsFragment: $pluginKey")
-    }
 
     @get:CallSuper
     open val isCompatible: Boolean
@@ -251,18 +215,6 @@ abstract class Plugin {
      */
     protected open val optionalPermissions: Array<String> = emptyArray()
 
-    /**
-     * Returns the string to display before asking for the required permissions for the plugin.
-     */
-    @get:StringRes
-    protected open val permissionExplanation: Int = R.string.permission_explanation
-
-    /**
-     * Returns the string to display before asking for the optional permissions for the plugin.
-     */
-    @get:StringRes
-    protected open val optionalPermissionExplanation: Int = R.string.optional_permission_explanation
-
     // Permission from Manifest.permission.*
     protected fun isPermissionGranted(permission: String): Boolean {
         val result = ContextCompat.checkSelfPermission(context, permission)
@@ -272,28 +224,6 @@ abstract class Plugin {
     protected fun arePermissionsGranted(permissions: Array<String>): Boolean {
         return permissions.all(::isPermissionGranted)
     }
-
-    private fun requestPermissionDialog(
-        permissions: Array<String>,
-        @StringRes reason: Int
-    ): PermissionsAlertDialogFragment {
-        return PermissionsAlertDialogFragment.Builder()
-            .setTitle(displayName)
-            .setMessage(reason)
-            .setPermissions(permissions)
-            .setReloadPluginsOnResult(true)
-            .create()
-    }
-
-    /**
-     * If onCreate returns false, should create a dialog explaining
-     * the problem (and how to fix it, if possible) to the user.
-     */
-    open val permissionExplanationDialog: DialogFragment
-        get() = requestPermissionDialog(requiredPermissions, permissionExplanation)
-
-    open val optionalPermissionExplanationDialog: AlertDialogFragment
-        get() = requestPermissionDialog(optionalPermissions, optionalPermissionExplanation)
 
     open fun checkRequiredPermissions(): Boolean {
         return arePermissionsGranted(requiredPermissions)

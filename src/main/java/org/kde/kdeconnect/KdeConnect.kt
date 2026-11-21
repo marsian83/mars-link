@@ -17,22 +17,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.kde.kdeconnect.PairingHandler.PairingCallback
 import org.kde.kdeconnect.backends.BaseLink
+import org.kde.kdeconnect.backends.mars.Core
+import org.kde.kdeconnect.backends.mars.Reach
 import org.kde.kdeconnect.backends.BaseLinkProvider.ConnectionReceiver
-import org.kde.kdeconnect.helpers.DeviceHelper
 import org.kde.kdeconnect.helpers.LifecycleHelper
+import org.kde.kdeconnect.backends.mars.sound.SoundAccess
 import org.kde.kdeconnect.helpers.NotificationHelper
 import org.kde.kdeconnect.helpers.ThreadHelper
 import org.kde.kdeconnect.helpers.TrustedDevices
-import org.kde.kdeconnect.helpers.security.RsaHelper
-import org.kde.kdeconnect.helpers.security.SslHelper
 import org.kde.kdeconnect.plugins.Plugin
 import org.kde.kdeconnect.plugins.PluginFactory
-import org.kde.kdeconnect.ui.ThemeUtil
 import org.kde.kdeconnect_tp.BuildConfig
-import org.slf4j.impl.HandroidLoggerAdapter
-import java.security.cert.CertificateException
-import java.security.cert.X509Certificate
-import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
 
 
@@ -53,15 +48,11 @@ class KdeConnect : Application() {
     override fun onCreate() {
         super.onCreate()
         _instance = this
-        setupSL4JLogging()
         Log.d("KdeConnect/Application", "onCreate")
-        ThemeUtil.setUserPreferredTheme(this)
-        DeviceHelper.initializeDeviceId(this)
-        RsaHelper.initialiseRsaKeys(this)
-        SslHelper.initialiseCertificate(this)
         PluginFactory.initPluginInfo(this)
         NotificationHelper.initializeChannels(this)
         LifecycleHelper.initializeObserver()
+        SoundAccess.watchActivities(this)
         loadRememberedDevicesFromSettings()
 
         if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -86,12 +77,6 @@ class KdeConnect : Application() {
             StrictMode.setVmPolicy(vmPolicyBuilder.penaltyLog().build())
             StrictMode.setThreadPolicy(threadPolicyBuilder.penaltyLog().build())
         }
-    }
-
-    private fun setupSL4JLogging() {
-        HandroidLoggerAdapter.DEBUG = BuildConfig.DEBUG
-        HandroidLoggerAdapter.ANDROID_API_LEVEL = Build.VERSION.SDK_INT
-        HandroidLoggerAdapter.APP_NAME = "KDEConnect"
     }
 
     override fun onTerminate() {
@@ -133,31 +118,26 @@ class KdeConnect : Application() {
         }
     }
 
+    @WorkerThread
+    fun addPairedDevice(info: DeviceInfo) {
+        if (devices.containsKey(info.id)) return
+        info.saveInSettings(this)
+        TrustedDevices.addTrustedDevice(this, info.id)
+        val device = Device(applicationContext, info.id)
+        devices[info.id] = device
+        device.addPairingCallback(devicePairingCallback)
+        onDeviceListChanged()
+    }
+
     private fun loadRememberedDevicesFromSettings() {
         // Log.e("BackgroundService", "Loading remembered trusted devices")
         val trustedDevices = TrustedDevices.getAllTrustedDevices(this)
         trustedDevices.asSequence()
             .onEach { Log.d("KdeConnect", "Loading device $it") }
             .forEach {
-                try {
-                    val device = Device(applicationContext, it)
-                    val now = Date()
-                    val x509Cert = device.certificate as X509Certificate
-                    if(now < x509Cert.notBefore) {
-                        throw CertificateException("Certificate not effective yet: "+x509Cert.notBefore)
-                    }
-                    else if(now > x509Cert.notAfter) {
-                        throw CertificateException("Certificate already expired: "+x509Cert.notAfter)
-                    }
-                    devices[it] = device
-                    device.addPairingCallback(devicePairingCallback)
-                } catch (e: CertificateException) {
-                    Log.w(
-                        "KdeConnect",
-                        "Couldn't load the certificate for a remembered device. Removing from trusted list.", e
-                    )
-                    TrustedDevices.removeTrustedDevice(this, it)
-                }
+                val device = Device(applicationContext, it)
+                devices[it] = device
+                device.addPairingCallback(devicePairingCallback)
             }
     }
 
@@ -175,6 +155,10 @@ class KdeConnect : Application() {
         }
 
         override fun unpaired(device: Device) {
+            ThreadHelper.runOnNewThread {
+                Reach.start(this@KdeConnect)
+                Core.ask("forget", "device" to device.deviceId)
+            }
             onDeviceListChanged()
             if (!device.isReachable) {
                 scheduleForDeletion(device)
@@ -220,6 +204,7 @@ class KdeConnect : Application() {
             }
             val hasChanges = device.updateDeviceInfo(deviceInfo)
             if (hasChanges) {
+                device.reloadPluginsFromSettings()
                 onDeviceListChanged()
             }
         }

@@ -68,7 +68,6 @@ object PluginFactory {
         val displayName: String,
         val description: String,
         val isEnabledByDefault: Boolean,
-        val hasSettings: Boolean,
         val listenToUnpaired: Boolean,
         val keepAliveWhenUnreachable: Boolean,
         supportedPacketTypes: Array<String>,
@@ -76,7 +75,7 @@ object PluginFactory {
         val instantiableClass: Class<out Plugin>,
     ) {
         internal constructor(p: Plugin) : this(p.displayName, p.description,
-            p.isEnabledByDefault, p.hasSettings, p.listenToUnpairedDevices, p.keepAliveWhenUnreachable,
+            p.isEnabledByDefault, p.listenToUnpairedDevices, p.keepAliveWhenUnreachable,
             p.supportedPacketTypes, p.outgoingPacketTypes, p.javaClass)
 
         val supportedPacketTypes: Set<String> = supportedPacketTypes.toSet()

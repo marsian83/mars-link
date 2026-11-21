@@ -9,8 +9,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import android.view.KeyEvent
+import androidx.core.content.IntentCompat
 import org.kde.kdeconnect.KdeConnect
-import org.kde.kdeconnect.extensions.getParcelableExtraCompat
 
 /**
  * Called when the mpris media notification's buttons are pressed
@@ -21,7 +22,7 @@ class MprisMediaNotificationReceiver : BroadcastReceiver() {
         if (Intent.ACTION_MEDIA_BUTTON == intent.action) {
             // Route these buttons to the media session, which will handle them
             val mediaSession = MprisMediaSession.getMediaSession() ?: return
-            mediaSession.controller.dispatchMediaButtonEvent(intent.getParcelableExtraCompat(Intent.EXTRA_KEY_EVENT))
+            mediaSession.controller.dispatchMediaButtonEvent(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java))
         } else {
             // Second case: buttons on the notification, which we created ourselves
             // Get the correct device, the mpris plugin and the mpris player
@@ -36,7 +37,6 @@ class MprisMediaNotificationReceiver : BroadcastReceiver() {
                 ACTION_PAUSE -> player.sendPause()
                 ACTION_PREVIOUS -> player.sendPrevious()
                 ACTION_NEXT -> player.sendNext()
-                ACTION_CLOSE_NOTIFICATION -> MprisMediaSession.instance.closeMediaNotification() // User dismissed the notification
                 else -> Log.w(TAG, "Unknown action: ${intent.action}, ignore.")
             }
         }
@@ -49,7 +49,6 @@ class MprisMediaNotificationReceiver : BroadcastReceiver() {
         const val ACTION_PAUSE: String = "ACTION_PAUSE"
         const val ACTION_PREVIOUS: String = "ACTION_PREVIOUS"
         const val ACTION_NEXT: String = "ACTION_NEXT"
-        const val ACTION_CLOSE_NOTIFICATION: String = "ACTION_CLOSE_NOTIFICATION"
 
         const val EXTRA_DEVICE_ID: String = "deviceId"
         const val EXTRA_MPRIS_PLAYER: String = "player"

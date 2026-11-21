@@ -8,8 +8,6 @@ package org.kde.kdeconnect
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.wifi.WifiManager
 import android.util.Log
 
 class KdeConnectBroadcastReceiver : BroadcastReceiver() {
@@ -27,11 +25,6 @@ class KdeConnectBroadcastReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED -> {
                 Log.i("KdeConnect", "KdeConnectBroadcastReceiver")
                 BackgroundService.Start(context)
-            }
-
-            WifiManager.SUPPLICANT_CONNECTION_CHANGE_ACTION, WifiManager.WIFI_STATE_CHANGED_ACTION, ConnectivityManager.CONNECTIVITY_ACTION -> {
-                Log.i("KdeConnect", "Connection state changed, trying to connect")
-                BackgroundService.ForceRefreshConnections(context)
             }
 
             Intent.ACTION_SCREEN_ON -> {

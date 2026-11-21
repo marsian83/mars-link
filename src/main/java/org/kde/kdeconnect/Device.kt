@@ -11,7 +11,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
-import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.AnyThread
@@ -41,10 +40,8 @@ import org.kde.kdeconnect.helpers.TrustedDevices
 import org.kde.kdeconnect.plugins.Plugin
 import org.kde.kdeconnect.plugins.Plugin.Companion.getPluginKey
 import org.kde.kdeconnect.plugins.PluginFactory
-import org.kde.kdeconnect.ui.MainActivity
 import org.kde.kdeconnect_tp.R
 import java.io.IOException
-import java.security.cert.Certificate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -57,13 +54,6 @@ class Device : PacketReceiver {
 
     @VisibleForTesting
     val deviceInfo: DeviceInfo
-
-    /**
-     * The notification ID for the pairing notification.
-     * This ID should be only set once, and it should be unique for each device.
-     * We use the current time in milliseconds as the ID as default.
-     */
-    private var notificationId = 0
 
     @VisibleForTesting
     var pairingHandler: PairingHandler
@@ -167,12 +157,6 @@ class Device : PacketReceiver {
     val deviceId: String
         get() = deviceInfo.id
 
-    val certificate: Certificate
-        get() = deviceInfo.certificate
-
-    val verificationKey: String?
-        get() = pairingHandler.verificationKey()
-
     // Returns 0 if the version matches, < 0 if it is older or > 0 if it is newer
     fun compareProtocolVersion(): Int =
         deviceInfo.protocolVersion - DeviceHelper.PROTOCOL_VERSION
@@ -206,16 +190,13 @@ class Device : PacketReceiver {
     private fun createDefaultPairingCallback(): PairingCallback {
         return object : PairingCallback {
             override fun incomingPairRequest() {
-                displayPairingNotification()
                 pairingCallbacks.forEach(PairingCallback::incomingPairRequest)
             }
 
             override fun pairingSuccessful() {
                 Log.i("Device", "pairing successful, adding to trusted devices list")
 
-                hidePairingNotification()
-
-                // Store current device certificate so we can check it in the future (TOFU)
+                // Store the device info so it can be restored while the device is unreachable
                 deviceInfo.saveInSettings(context)
 
                 // Store as trusted device
@@ -231,7 +212,6 @@ class Device : PacketReceiver {
             }
 
             override fun pairingFailed(error: String) {
-                hidePairingNotification()
                 pairingCallbacks.forEach { it.pairingFailed(error) }
             }
 
@@ -247,76 +227,6 @@ class Device : PacketReceiver {
                 pairingCallbacks.forEach { it.unpaired(this@Device) }
             }
         }
-    }
-
-    //
-    // Notification related methods used during pairing
-    //
-    fun displayPairingNotification() {
-        val notificationManager = context.getSystemService<NotificationManager>()
-            ?: return
-
-        hidePairingNotification()
-
-        notificationId = SystemClock.elapsedRealtime().toInt()
-
-        val intent = Intent(context, MainActivity::class.java).apply {
-            // PendingIntent matching ignores extras, so scope each action to this device.
-            action = "org.kde.kdeconnect.PAIRING_PENDING.$deviceId"
-            putExtra(MainActivity.EXTRA_DEVICE_ID, deviceId)
-            putExtra(MainActivity.PAIR_REQUEST_STATUS, MainActivity.PAIRING_PENDING)
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            1,
-            intent,
-            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val acceptIntent = Intent(context, MainActivity::class.java).apply {
-            action = "org.kde.kdeconnect.PAIRING_ACCEPTED.$deviceId"
-            putExtra(MainActivity.EXTRA_DEVICE_ID, deviceId)
-            putExtra(MainActivity.PAIR_REQUEST_STATUS, MainActivity.PAIRING_ACCEPTED)
-        }
-        val rejectIntent = Intent(context, MainActivity::class.java).apply {
-            action = "org.kde.kdeconnect.PAIRING_REJECTED.$deviceId"
-            putExtra(MainActivity.EXTRA_DEVICE_ID, deviceId)
-            putExtra(MainActivity.PAIR_REQUEST_STATUS, MainActivity.PAIRING_REJECTED)
-        }
-
-        val acceptedPendingIntent = PendingIntent.getActivity(
-            context,
-            2,
-            acceptIntent,
-            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val rejectedPendingIntent = PendingIntent.getActivity(
-            context,
-            4,
-            rejectIntent,
-            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val res = context.resources
-
-        val noti = NotificationCompat.Builder(context, NotificationHelper.Channels.DEFAULT)
-            .setContentTitle(res.getString(R.string.pairing_request_from, name))
-            .setContentText(res.getString(R.string.pairing_verification_code, verificationKey))
-            .setTicker(res.getString(R.string.pair_requested))
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentIntent(pendingIntent)
-            .addAction(R.drawable.ic_accept_pairing_24dp, res.getString(R.string.pairing_accept), acceptedPendingIntent)
-            .addAction(R.drawable.ic_reject_pairing_24dp, res.getString(R.string.pairing_reject), rejectedPendingIntent)
-            .setAutoCancel(true)
-            .setDefaults(Notification.DEFAULT_ALL)
-            .build()
-        notificationManager.notify(notificationId, noti)
-    }
-
-    fun hidePairingNotification() {
-        context.getSystemService<NotificationManager>()
-            ?.cancel(notificationId)
     }
 
     val isReachable: Boolean
@@ -340,18 +250,8 @@ class Device : PacketReceiver {
         // FilesHelper.LogOpenFileCount();
         links.add(link)
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            // sorting CopyOnWriteArrayList is not supported in SDK < 26 (throws UnsupportedOperationException)
-            val copy = links.toMutableList()
-            copy.sortWith { o1, o2 ->
-                o2.linkProvider.priority compareTo o1.linkProvider.priority
-            }
-            links.clear()
-            links.addAll(copy)
-        } else {
-            links.sortWith { o1, o2 ->
-                o2.linkProvider.priority compareTo o1.linkProvider.priority
-            }
+        links.sortWith { o1, o2 ->
+            o2.linkProvider.priority compareTo o1.linkProvider.priority
         }
 
         link.addPacketReceiver(this)

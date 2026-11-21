@@ -24,7 +24,7 @@ import org.kde.kdeconnect.NetworkPacket
 import org.kde.kdeconnect.helpers.NotificationHelper
 import org.kde.kdeconnect.plugins.Plugin
 import org.kde.kdeconnect.plugins.PluginFactory.LoadablePlugin
-import org.kde.kdeconnect.ui.MainActivity
+import org.kde.kdeconnect.ui.link.HomeActivity
 import org.kde.kdeconnect_tp.R
 
 @LoadablePlugin
@@ -42,7 +42,7 @@ class PingPlugin : Plugin() {
         }
 
         val mutableUpdateFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val resultPendingIntent = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), mutableUpdateFlags)
+        val resultPendingIntent = PendingIntent.getActivity(context, 0, Intent(context, HomeActivity::class.java), mutableUpdateFlags)
 
         val (id: Int, message: String) = if (np.has("message")) {
             val id = SystemClock.elapsedRealtime().toInt()
@@ -80,14 +80,6 @@ class PingPlugin : Plugin() {
 
         return true
     }
-
-    override fun getUiMenuEntries(): List<PluginUiMenuEntry> = listOf(
-        PluginUiMenuEntry(context.getString(R.string.send_ping)) {
-            if (isDeviceInitialized) {
-                device.sendPacket(NetworkPacket(PACKET_TYPE_PING))
-            }
-        }
-    )
 
     override val supportedPacketTypes: Array<String> = arrayOf(PACKET_TYPE_PING)
 

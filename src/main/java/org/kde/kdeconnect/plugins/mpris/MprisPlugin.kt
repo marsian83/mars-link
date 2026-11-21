@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Base64
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
@@ -31,7 +32,6 @@ import org.kde.kdeconnect.plugins.mpris.AlbumArtCache.getAlbumArt
 import org.kde.kdeconnect.plugins.mpris.AlbumArtCache.initializeDiskCache
 import org.kde.kdeconnect.plugins.mpris.AlbumArtCache.payloadToDiskCache
 import org.kde.kdeconnect.plugins.mpris.AlbumArtCache.registerPlugin
-import org.kde.kdeconnect.ui.PluginSettingsFragment
 import org.kde.kdeconnect_tp.R
 import java.net.MalformedURLException
 import java.util.concurrent.ConcurrentHashMap
@@ -100,9 +100,6 @@ class MprisPlugin : Plugin() {
         init {
             lastPositionTime = SystemClock.elapsedRealtime()
         }
-
-        val isSpotify: Boolean
-            get() = playerName.equals("spotify", ignoreCase = true)
 
         val isSeekAllowed: Boolean
             get() = seekAllowed && length >= 0 && position >= 0
@@ -208,8 +205,6 @@ class MprisPlugin : Plugin() {
     private var supportAlbumArtPayload = false
     private val playerStatusUpdated = ConcurrentHashMap<String, () -> Unit>()
     private val playerListUpdated = ConcurrentHashMap<String, () -> Unit>()
-    @Volatile
-    var isControlActivityVisible = false
 
     override val displayName: String
         get() = context.resources.getString(R.string.pref_plugin_mpris)
@@ -217,26 +212,9 @@ class MprisPlugin : Plugin() {
     override val description: String
         get() = context.resources.getString(R.string.pref_plugin_mpris_desc)
 
-    override fun getUiButtons(): List<PluginUiButton> = listOf(
-        PluginUiButton(
-            context.getString(R.string.open_mpris_controls),
-            R.drawable.mpris_plugin_action_24dp
-        ) { parentActivity ->
-            val intent = Intent(parentActivity, MprisActivity::class.java)
-            intent.putExtra(MprisActivity.EXTRA_DEVICE_ID, device.deviceId)
-            parentActivity.startActivity(intent)
-        }
-    )
-
-    override val hasSettings: Boolean = true
-
     override val keepAliveWhenUnreachable: Boolean = true
 
     override val settingsScope = SettingsScope.APP_WIDE
-
-    override fun getSettingsFragment(activity: Activity): PluginSettingsFragment {
-        return PluginSettingsFragment.newInstance(pluginKey, device.deviceId, R.xml.mprisplugin_preferences)
-    }
 
     override fun onCreate() {
         MprisMediaSession.instance.addDevice(context.applicationContext, this, device.deviceId)
@@ -281,7 +259,7 @@ class MprisPlugin : Plugin() {
 
     override fun onPacketReceived(np: NetworkPacket): Boolean {
         if (np.getBoolean("transferringAlbumArt", false)) {
-            payloadToDiskCache(np.getString("albumArtUrl"), np.payload)
+            payloadToDiskCache(np.getString("albumArtUrl"), np.payload ?: inlineAlbumArt(np))
             return true
         }
 
@@ -333,7 +311,7 @@ class MprisPlugin : Plugin() {
                 notifyPlayerStatusUpdated()
 
                 // Check to see if a stream has stopped playing and we should deliver a notification
-                if (np.has("isPlaying") && !playerStatus.isPlaying && wasPlaying && !isControlActivityVisible) {
+                if (np.has("isPlaying") && !playerStatus.isPlaying && wasPlaying) {
                     showContinueWatchingNotification(playerStatus)
                 }
             }
@@ -375,6 +353,16 @@ class MprisPlugin : Plugin() {
         }
 
         return true
+    }
+
+    private fun inlineAlbumArt(np: NetworkPacket): NetworkPacket.Payload? {
+        val encoded = np.getStringOrNull("albumArt") ?: return null
+        return try {
+            NetworkPacket.Payload(Base64.decode(encoded, Base64.DEFAULT))
+        } catch (e: IllegalArgumentException) {
+            Log.w("MprisControl", "the album art is not base64", e)
+            null
+        }
     }
 
     private fun isInvalidPlayerUrl(url: String): Boolean {
@@ -529,8 +517,6 @@ class MprisPlugin : Plugin() {
     } else {
         arrayOf()
     }
-
-    override val optionalPermissionExplanation: Int = R.string.mpris_notifications_explanation
 
     companion object {
         private const val PACKET_TYPE_MPRIS = "kdeconnect.mpris"

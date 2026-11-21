@@ -16,7 +16,13 @@ object ThreadHelper {
 
     private val executor: ExecutorService = Executors.newCachedThreadPool()
 
-    fun runOnNewThread(command: Runnable) = executor.execute(command)
+    fun runOnNewThread(command: Runnable) = executor.execute {
+        try {
+            command.run()
+        } catch (failure: Exception) {
+            Log.e("ThreadHelper", "a background task failed: ${failure.javaClass.name} at ${failure.stackTrace.firstOrNull()}")
+        }
+    }
 
     fun assertMainThread() {
         if (BuildConfig.DEBUG) {

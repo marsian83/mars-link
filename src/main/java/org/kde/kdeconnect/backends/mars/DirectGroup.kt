@@ -56,6 +56,7 @@ object DirectGroup {
 
     fun start(context: Context) {
         appContext = context
+        Hotspot.start(context)
         p2p = context.getSystemService<WifiP2pManager>()
         open()
         ContextCompat.registerReceiver(
@@ -105,6 +106,7 @@ object DirectGroup {
         val laptop = target ?: return
         val group = laptop.group ?: return
         main.removeCallbacks(tick)
+        if (Hotspot.on) return
         when (val verdict = rejoin.check(SystemClock.elapsedRealtime(), laptop.linked, current.value == group.name)) {
             Rejoin.Verdict.Idle -> Unit
             is Rejoin.Verdict.Wait -> main.postDelayed(tick, verdict.ms)

@@ -67,7 +67,7 @@ object Presence {
         wanted = laptops
         DirectGroup.follow(laptops)
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) return
-        val presences = laptops.filter { !it.onNetwork && it.group != null }.map(Laptop::presence).toSet()
+        val presences = if (Hotspot.on) emptySet() else laptops.filter { !it.onNetwork && it.group != null }.map(Laptop::presence).toSet()
         if (presences == watching) return
         val scanner = context.getSystemService<BluetoothManager>()?.adapter?.bluetoothLeScanner ?: return
         val sightings = sightings(context)
@@ -114,6 +114,8 @@ object Presence {
         restart("join failed")
     }
 
+    fun hotspotChanged() = restart(if (Hotspot.on) "hotspot on" else "hotspot off")
+
     @Synchronized
     private fun screenOn() {
         if (watching.isNullOrEmpty()) return
@@ -158,6 +160,7 @@ object Presence {
         if (app != null) return
         val applicationContext = context.applicationContext
         app = applicationContext
+        Hotspot.start(applicationContext)
         val events = IntentFilter().apply {
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -170,7 +173,7 @@ object Presence {
     fun seen(presences: Set<String>) {
         val now = SystemClock.elapsedRealtime()
         retryMs = RETRY_FIRST_MS
-        if (now - lastJoinAt < JOIN_AGAIN_AFTER_MS) return
+        if (Hotspot.on || now - lastJoinAt < JOIN_AGAIN_AFTER_MS) return
         val nearby = Core.laptops().firstOrNull { it.presence in presences && !it.onNetwork } ?: return
         val group = nearby.group ?: return
         lastJoinAt = now

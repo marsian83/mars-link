@@ -79,6 +79,7 @@ object Info {
             scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1),
             plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0),
             chargeTimeMs = manager?.computeChargeTimeRemaining() ?: -1L,
+            temperature = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Battery.NO_TEMPERATURE),
         )
     }
 

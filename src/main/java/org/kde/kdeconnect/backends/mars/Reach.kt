@@ -2,10 +2,13 @@ package org.kde.kdeconnect.backends.mars
 
 import android.content.Context
 import android.os.Process
+import androidx.annotation.WorkerThread
 import org.kde.kdeconnect.backends.mars.camera.Camera
 import org.kde.kdeconnect.backends.mars.sound.Sound
 
 object Reach {
+    const val LOOK_MS = 20_000L
+
     private var started = false
 
     @Synchronized
@@ -23,5 +26,15 @@ object Reach {
         Sound.start(app)
         Camera.start(app)
         started = true
+    }
+
+    @WorkerThread
+    fun lookNow(context: Context, laptop: Laptop) {
+        start(context)
+        LinkLog.add("app", "looking again")
+        Core.lookNow()
+        Presence.lookNow()
+        DirectGroup.lookNow(laptop)
+        Cable.reopen(context.applicationContext)
     }
 }

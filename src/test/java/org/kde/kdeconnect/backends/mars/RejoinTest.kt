@@ -55,4 +55,16 @@ class RejoinTest {
         assertEquals(Rejoin.Verdict.Idle, rejoin.check(240_000L, linked = false, inGroup = false))
         assertEquals(0, rejoin.attempts)
     }
+
+    @Test
+    fun lookingAgainStartsTheTriesOver() {
+        val rejoin = Rejoin()
+        rejoin.check(0L, linked = false, inGroup = true)
+        rejoin.check(30_000L, linked = false, inGroup = true)
+        rejoin.check(60_000L, linked = false, inGroup = true)
+        assertEquals(2, rejoin.attempts)
+        rejoin.reset()
+        assertEquals(0, rejoin.attempts)
+        assertEquals(Rejoin.Verdict.Wait(30_000L), rejoin.check(61_000L, linked = false, inGroup = true))
+    }
 }

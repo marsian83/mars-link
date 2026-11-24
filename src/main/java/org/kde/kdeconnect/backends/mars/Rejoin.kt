@@ -15,6 +15,11 @@ class Rejoin(
         private set
     private var nextAt = -1L
 
+    fun reset() {
+        attempts = 0
+        nextAt = -1L
+    }
+
     fun check(now: Long, linked: Boolean, inGroup: Boolean): Verdict {
         if (linked || (!inGroup && (attempts == 0 || attempts >= blindTries))) {
             attempts = 0

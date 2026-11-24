@@ -101,6 +101,14 @@ object DirectGroup {
         ThreadHelper.runOnNewThread(::evaluate)
     }
 
+    fun lookNow(laptop: Laptop) {
+        val group = laptop.group ?: return
+        if (laptop.linked || Hotspot.on) return
+        synchronized(this) { rejoin.reset() }
+        LinkLog.add("p2p", "looking again: joining ${group.name}")
+        leaveAndJoin(group)
+    }
+
     @Synchronized
     private fun evaluate() {
         val laptop = target ?: return

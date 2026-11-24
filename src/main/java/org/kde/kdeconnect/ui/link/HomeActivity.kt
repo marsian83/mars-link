@@ -78,7 +78,9 @@ class HomeActivity : ComponentActivity() {
         setContent {
             LinkTheme {
                 val laptops = rememberLaptops()
+                val looks = rememberLooks()
                 var picks by remember { mutableIntStateOf(0) }
+                LaunchedEffect(laptops) { laptops?.let(Looks::laptopsChanged) }
                 when {
                     laptops == null -> Box(Modifier.fillMaxSize())
                     laptops.isEmpty() -> Welcome(::pair)
@@ -88,6 +90,8 @@ class HomeActivity : ComponentActivity() {
                             laptops = laptops,
                             target = remember(laptops, picks) { Laptops.target(this, laptops) } ?: laptops.first(),
                             clip = clip,
+                            looks = looks,
+                            onLook = { Looks.start(this, it) },
                             onChoose = {
                                 Laptops.choose(this, it)
                                 picks++
@@ -157,6 +161,8 @@ fun HomeScreen(
     laptops: List<Laptop>,
     target: Laptop,
     clip: Clip,
+    looks: Map<String, Look>,
+    onLook: (Laptop) -> Unit,
     onChoose: (Laptop) -> Unit,
     onSettings: () -> Unit,
     onSendFiles: (Laptop) -> Unit,
@@ -191,7 +197,7 @@ fun HomeScreen(
             if (wide) {
                 Row(Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        LaptopChoice(laptops, target, onChoose)
+                        LaptopChoice(laptops, target, looks, onLook, onChoose)
                     }
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         actions(Modifier.widthIn(max = 440.dp))
@@ -200,7 +206,7 @@ fun HomeScreen(
             } else {
                 Column(Modifier.weight(1f).widthIn(max = 520.dp).align(Alignment.CenterHorizontally)) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                        LaptopChoice(laptops, target, onChoose)
+                        LaptopChoice(laptops, target, looks, onLook, onChoose)
                     }
                     actions(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp))
                 }
@@ -236,39 +242,49 @@ private fun ClipButton(clip: Clip, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LaptopChoice(laptops: List<Laptop>, target: Laptop, choose: (Laptop) -> Unit) {
+private fun LaptopChoice(
+    laptops: List<Laptop>,
+    target: Laptop,
+    looks: Map<String, Look>,
+    onLook: (Laptop) -> Unit,
+    choose: (Laptop) -> Unit,
+) {
     if (laptops.size == 1) {
-        LaptopCard(laptops.single())
+        val laptop = laptops.single()
+        LaptopCard(laptop, looks[laptop.key]) { onLook(laptop) }
         return
     }
     LinkCard(Modifier.widthIn(max = 480.dp)) {
         laptops.forEachIndexed { index, laptop ->
             ListRow(
                 title = laptop.name,
-                subtitle = linkedText(laptop),
+                subtitle = lookText(laptop, looks[laptop.key]),
                 lead = R.drawable.ic_link_laptop,
                 divider = index > 0,
                 onClick = { choose(laptop) },
             ) {
-                if (laptop.key == target.key) Glyph(R.drawable.ic_link_check, link.accent)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!laptop.linked) LookButton(laptop, looks[laptop.key]) { onLook(laptop) }
+                    if (laptop.key == target.key) Glyph(R.drawable.ic_link_check, link.accent)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun LaptopCard(laptop: Laptop) {
+private fun LaptopCard(laptop: Laptop, look: Look?, onLook: () -> Unit) {
     Column(
         modifier = Modifier.padding(vertical = 24.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        TonalCircle(R.drawable.ic_link_laptop, 72.dp, 34.dp)
+        LookableCircle(laptop, look, onLook)
         Spacer(Modifier.height(10.dp))
         Text(laptop.name, style = MaterialTheme.typography.headlineMedium, color = link.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusDot(laptop.linked)
-            Text(linkedText(laptop), style = MaterialTheme.typography.bodyMedium, color = link.muted)
+            Text(lookText(laptop, look), style = MaterialTheme.typography.bodyMedium, color = link.muted)
         }
     }
 }

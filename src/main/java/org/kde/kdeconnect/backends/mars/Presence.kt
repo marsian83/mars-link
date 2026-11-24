@@ -38,6 +38,7 @@ object Presence {
     private var lastSightingLogAt = 0L
     private var startedAt = 0L
     private var retryMs = RETRY_FIRST_MS
+    private var eagerUntil = 0L
     private var watching: Set<String>? = null
     private var wanted: List<Laptop> = emptyList()
     private var app: Context? = null
@@ -48,6 +49,8 @@ object Presence {
         retryAt = 0L
         ThreadHelper.runOnNewThread { restart("retry") }
     }
+
+    private val calmDown = Runnable { ThreadHelper.runOnNewThread { restart("look over") } }
 
     private val power = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -86,7 +89,7 @@ object Presence {
         runCatching { scanner.stopScan(sightings) }
         val filters = presences.map { ScanFilter.Builder().setServiceUuid(ParcelUuid.fromString(it)).build() }
         val settings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_POWER)
+            .setScanMode(if (SystemClock.elapsedRealtime() < eagerUntil) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_LOW_POWER)
             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
             .build()
         val status = runCatching { scanner.startScan(filters, settings, sightings) }.getOrDefault(-1)
@@ -112,6 +115,16 @@ object Presence {
     fun joinFailed() = ThreadHelper.runOnNewThread {
         synchronized(this) { lastJoinAt = 0L }
         restart("join failed")
+    }
+
+    @Synchronized
+    fun lookNow() {
+        retryMs = RETRY_FIRST_MS
+        lastJoinAt = 0L
+        eagerUntil = SystemClock.elapsedRealtime() + Reach.LOOK_MS
+        main.removeCallbacks(calmDown)
+        main.postDelayed(calmDown, Reach.LOOK_MS)
+        restart("look again")
     }
 
     fun hotspotChanged() = restart(if (Hotspot.on) "hotspot on" else "hotspot off")

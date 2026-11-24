@@ -25,13 +25,19 @@ fun WelcomePreview() = LinkTheme { Welcome {} }
 @Preview(name = "Home tablet", widthDp = 1280, heightDp = 800)
 @Composable
 fun HomePreview() = LinkTheme {
-    HomeScreen(listOf(marstop), marstop, Clip.Text("https://github.com/any1/wlvncc/pull/79"), {}, {}, {}, {})
+    HomeScreen(listOf(marstop), marstop, Clip.Text("https://github.com/any1/wlvncc/pull/79"), emptyMap(), {}, {}, {}, {}, {})
+}
+
+@Preview(name = "Home, not nearby", widthDp = 400, heightDp = 860)
+@Composable
+fun HomeApartPreview() = LinkTheme {
+    HomeScreen(listOf(riyabook), riyabook, Clip.Empty, emptyMap(), {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Home, two laptops", widthDp = 400, heightDp = 860)
 @Composable
 fun HomeTwoPreview() = LinkTheme {
-    HomeScreen(listOf(marstop, riyabook), marstop, Clip.Hidden, {}, {}, {}, {})
+    HomeScreen(listOf(marstop, riyabook), marstop, Clip.Hidden, mapOf(riyabook.key to Look.Looking), {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Settings", widthDp = 400, heightDp = 860)

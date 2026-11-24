@@ -40,9 +40,14 @@ object Core {
     }
 
     @WorkerThread
-    fun networksChanged() {
+    fun networksChanged() = askWithPlace("networksChanged")
+
+    @WorkerThread
+    fun lookNow() = askWithPlace("lookNow")
+
+    private fun askWithPlace(op: String) {
         val place = appContext?.let(NetworkPlace::current)
-        if (place == null) ask("networksChanged") else ask("networksChanged", "place" to place)
+        if (place == null) ask(op) else ask(op, "place" to place)
     }
 
     fun listen(listener: NoticeListener) = listeners.addIfAbsent(listener)

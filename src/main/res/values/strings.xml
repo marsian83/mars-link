@@ -105,6 +105,9 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="link_linked_by_cable">Linked by cable</string>
     <string name="link_linked_over_wifi">Linked over Wi-Fi</string>
     <string name="link_not_nearby">Not nearby</string>
+    <string name="link_looking">Looking…</string>
+    <string name="link_not_found">Not found</string>
+    <string name="link_look_again">Look again for %1$s</string>
     <string name="link_tile_by_cable">By cable</string>
     <string name="link_tile_over_wifi">Over Wi-Fi</string>
     <string name="link_tile_none">No laptop paired</string>

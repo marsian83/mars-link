@@ -44,7 +44,7 @@ object DirectGroup {
             val info = IntentCompat.getParcelableExtra(intent, WifiP2pManager.EXTRA_WIFI_P2P_INFO, WifiP2pInfo::class.java)
             val formed = info?.groupFormed ?: (group != null)
             changed(if (formed) group?.networkName.orEmpty() else "", "broadcast")
-            ThreadHelper.runOnNewThread { Core.ask("networksChanged") }
+            ThreadHelper.runOnNewThread { Core.networksChanged() }
         }
     }
 

@@ -1,0 +1,36 @@
+package org.kde.kdeconnect.backends.mars
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.NetworkCapabilities
+import androidx.core.content.getSystemService
+import java.net.Inet4Address
+import java.net.InetAddress
+
+object NetworkPlace {
+    fun current(context: Context): String? {
+        val connectivity = context.getSystemService<ConnectivityManager>() ?: return null
+        @Suppress("DEPRECATION")
+        val networks = connectivity.allNetworks.toList()
+        val wifi = networks.firstOrNull { network ->
+            connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        } ?: connectivity.activeNetwork ?: return null
+        return connectivity.getLinkProperties(wifi)?.let(::describe)
+    }
+
+    private fun describe(properties: LinkProperties): String? {
+        val address = properties.linkAddresses.firstOrNull { it.address is Inet4Address } ?: return null
+        val gateway = properties.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway
+            ?: return null
+        val base = masked(address.address, address.prefixLength)
+        return "${base.hostAddress}/${address.prefixLength} via ${gateway.hostAddress}"
+    }
+
+    private fun masked(address: InetAddress, prefix: Int): InetAddress {
+        val bits = address.address.fold(0L) { value, byte -> (value shl 8) or (byte.toLong() and 0xff) }
+        val mask = if (prefix == 0) 0L else (0xffffffffL shl (32 - prefix)) and 0xffffffffL
+        val base = bits and mask
+        return InetAddress.getByAddress(ByteArray(4) { index -> (base shr (24 - 8 * index)).toByte() })
+    }
+}

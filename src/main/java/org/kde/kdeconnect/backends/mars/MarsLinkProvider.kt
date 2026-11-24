@@ -56,7 +56,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
     }
 
     override fun onNetworkChange(network: Network?) {
-        ThreadHelper.runOnNewThread { Core.ask("networksChanged") }
+        ThreadHelper.runOnNewThread { Core.networksChanged() }
     }
 
     fun drop(link: MarsLink) {

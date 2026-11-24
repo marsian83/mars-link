@@ -26,15 +26,23 @@ object Core {
 
     private val listeners = CopyOnWriteArrayList<NoticeListener>()
     private var started = false
+    private var appContext: Context? = null
 
     @Synchronized
     fun start(context: Context) {
         if (started) return
+        appContext = context.applicationContext
         LinkCore.start(File(context.filesDir, "link").path, deviceName(context))
         started = true
         thread(name = "mars-link notices", isDaemon = true) {
             generateSequence { LinkCore.nextNotice() }.forEach(::tellListeners)
         }
+    }
+
+    @WorkerThread
+    fun networksChanged() {
+        val place = appContext?.let(NetworkPlace::current)
+        if (place == null) ask("networksChanged") else ask("networksChanged", "place" to place)
     }
 
     fun listen(listener: NoticeListener) = listeners.addIfAbsent(listener)

@@ -103,7 +103,7 @@ class LaptopPairing(application: Application) : AndroidViewModel(application) {
         val read = Core.ask("readCode", "code" to code) as JSONObject
         read.optJSONObject("directGroup")?.let { group ->
             withContext(Dispatchers.Main) { reaching = true }
-            if (DirectGroup.joinAndWait(Group.from(group), GROUP_WAIT)) Core.ask("networksChanged")
+            if (DirectGroup.joinAndWait(Group.from(group), GROUP_WAIT)) Core.networksChanged()
             withContext(Dispatchers.Main) { reaching = false }
         }
         val description = JSONObject(Screen.description(app).toString())

@@ -25,7 +25,7 @@ class MarsLink(
             return false
         }
         val sent = try {
-            Core.ask("send", "device" to deviceId, "message" to np.serialize().trimEnd()) == true
+            Core.tell(deviceId, np)
         } catch (refused: LinkRefused) {
             callback.onFailure(refused)
             return false

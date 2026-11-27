@@ -129,9 +129,9 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             AppUpdates.LATEST
         packet[OUTGOING] = PluginFactory.outgoingCapabilities + Screen.PACKET + FileTransfers.PACKETS +
             DisplayPackets.OUTGOING + BluetoothHid.OUTGOING + SoundPackets.OUTGOING + CameraPackets.OUTGOING + InfoPackets.OUTGOING + Face.OUTGOING +
-            AppUpdates.CHECK
+            OpenLink.OUTGOING + LaptopClipboard.OUTGOING + AppUpdates.CHECK
         packet[APP_VERSION] = AppUpdates.versionCode(context)
-        Core.ask("send", "device" to laptop.key, "message" to packet.serialize().trimEnd())
+        Core.tell(laptop.key, packet)
     }
 
     @Synchronized

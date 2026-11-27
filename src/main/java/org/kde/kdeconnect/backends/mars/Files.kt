@@ -28,7 +28,7 @@ object Files {
 
     @WorkerThread
     fun sendNow(context: Context, laptop: String, uris: List<Uri>) {
-        val name = runCatching { Core.laptops().firstOrNull { it.key == laptop }?.name }.getOrNull() ?: laptop.take(8)
+        val name = Core.laptopName(laptop)
         val opened = mutableListOf<Opened>()
         try {
             uris.forEach { opened.add(open(context, it)) }

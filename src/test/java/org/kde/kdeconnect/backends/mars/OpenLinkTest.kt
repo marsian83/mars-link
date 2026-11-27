@@ -35,4 +35,17 @@ class OpenLinkTest {
         assertNull(OpenLink.host("https://example.com/" + "a".repeat(8 * 1024)))
         assertEquals("example.com", OpenLink.host("https://example.com/" + "a".repeat(8 * 1024 - 20)))
     }
+
+    @Test
+    fun sharedTextGivesItsFirstWebLink() {
+        assertEquals("https://example.com/a", OpenLink.webLinkIn("  https://example.com/a\n"))
+        assertEquals("https://example.com/a", OpenLink.webLinkIn("Look at this https://example.com/a it's good"))
+        assertEquals("https://one.example", OpenLink.webLinkIn("https://one.example https://two.example"))
+    }
+
+    @Test
+    fun sharedTextWithoutAWebLinkGivesNone() {
+        listOf("", "just a note", "mail me at someone@example.com", "file:///etc/passwd", "example.com")
+            .forEach { assertNull(it, OpenLink.webLinkIn(it)) }
+    }
 }

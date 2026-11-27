@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.WorkerThread
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import org.kde.kdeconnect.NetworkPacket
@@ -15,10 +16,12 @@ import java.net.URI
 object OpenLink {
     const val PACKET = "mars.url.open"
     val INCOMING = setOf(PACKET)
+    val OUTGOING = setOf(PACKET)
 
     private const val LONGEST = 8 * 1024
     private const val NOTIFICATION_TAG = "mars-link-url"
     private val SCHEMES = setOf("http", "https")
+    private val WHITESPACE = Regex("\\s+")
 
     fun host(url: String?): String? {
         if (url == null || url.length > LONGEST || url.any { it.isWhitespace() || it.isISOControl() }) return null
@@ -27,6 +30,13 @@ object OpenLink {
         val host = parsed.host ?: parsed.rawAuthority?.substringAfterLast('@')?.substringBefore(':')
         return host?.takeIf { it.isNotEmpty() }
     }
+
+    fun webLinkIn(text: String): String? =
+        text.trim().split(WHITESPACE).firstOrNull { host(it) != null }
+
+    @WorkerThread
+    fun openOn(laptop: String, url: String): Boolean =
+        Core.tell(laptop, NetworkPacket(PACKET).apply { this["url"] = url })
 
     fun onPacket(context: Context, laptop: String, key: String, packet: NetworkPacket) {
         val url = packet.getStringOrNull("url")

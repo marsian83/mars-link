@@ -187,7 +187,9 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="mars_share_label">Send to laptop</string>
     <string name="mars_send_to">Send to %1$s</string>
     <string name="mars_pick_laptop">Send to which laptop?</string>
-    <string name="mars_nothing_to_send">Only files can be sent to the laptop</string>
+    <string name="mars_nothing_to_send">Only files, links and text can be sent to the laptop</string>
+    <string name="mars_link_opened_on">Opened on %1$s</string>
+    <string name="mars_text_copied_to">Copied to %1$s</string>
     <string name="mars_sending">Sending %1$s to %2$s</string>
     <string name="mars_receiving">Receiving %1$s from %2$s</string>
     <string name="mars_amount">%1$s of %2$s</string>

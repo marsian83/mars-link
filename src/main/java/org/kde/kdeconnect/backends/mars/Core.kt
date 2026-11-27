@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.annotation.WorkerThread
 import dev.marsian.link.LinkCore
+import org.kde.kdeconnect.NetworkPacket
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,6 +20,7 @@ class LinkRefused(reason: String) : IOException(reason)
 object Core {
     private const val TAG = "MarsLink/Core"
     private const val NOT_STARTED = "mars-link was not started"
+    private const val SHORT_KEY = 8
 
     fun interface NoticeListener {
         fun onNotice(notice: JSONObject)
@@ -64,6 +66,10 @@ object Core {
     }
 
     @WorkerThread
+    fun tell(laptop: String, packet: NetworkPacket): Boolean =
+        ask("send", "device" to laptop, "message" to packet.serialize().trimEnd()) == true
+
+    @WorkerThread
     fun handOver(fds: List<Int>, op: String, vararg fields: Pair<String, Any>): Any =
         try {
             ask(op, *fields)
@@ -77,6 +83,10 @@ object Core {
         val rows = ask("devices") as JSONArray
         return (0 until rows.length()).map { Laptop.from(rows.getJSONObject(it)) }
     }
+
+    @WorkerThread
+    fun laptopName(key: String): String =
+        runCatching { laptops().firstOrNull { it.key == key }?.name }.getOrNull() ?: key.take(SHORT_KEY)
 
     private fun tellListeners(text: String) {
         val notice = JSONObject(text)

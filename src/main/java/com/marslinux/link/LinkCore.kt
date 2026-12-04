@@ -1,4 +1,4 @@
-package dev.marsian.link
+package com.marslinux.link
 
 object LinkCore {
     init {

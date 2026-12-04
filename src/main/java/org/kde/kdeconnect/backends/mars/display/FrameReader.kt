@@ -2,7 +2,7 @@ package org.kde.kdeconnect.backends.mars.display
 
 import android.os.Process
 import android.util.Log
-import dev.marsian.link.LinkCore
+import com.marslinux.link.LinkCore
 import kotlin.concurrent.thread
 
 object FrameReader {

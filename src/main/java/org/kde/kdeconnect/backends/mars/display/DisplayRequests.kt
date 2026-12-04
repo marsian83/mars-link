@@ -22,9 +22,9 @@ object DisplayRequests {
     private const val TAG = "MarsLink/Display"
     private const val NOTIFICATION_TAG = "mars-link display"
     private const val NOTIFICATION_ID = 1
-    private const val NOT_NOW = "dev.marsian.link.DISPLAY_NOT_NOW"
+    private const val NOT_NOW = "com.marslinux.link.DISPLAY_NOT_NOW"
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    const val EXTRA_LAPTOP = "dev.marsian.link.LAPTOP"
+    const val EXTRA_LAPTOP = "com.marslinux.link.LAPTOP"
 
     private val main = Handler(Looper.getMainLooper())
 

@@ -104,6 +104,6 @@ class SendToLaptopActivity : Activity() {
     }
 
     companion object {
-        const val EXTRA_LAPTOP = "dev.marsian.link.LAPTOP"
+        const val EXTRA_LAPTOP = "com.marslinux.link.LAPTOP"
     }
 }

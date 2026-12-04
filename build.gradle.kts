@@ -46,7 +46,7 @@ android {
     namespace = "org.kde.kdeconnect_tp"
     compileSdk = 37
     defaultConfig {
-        applicationId = "dev.marsian.link"
+        applicationId = "com.marslinux.link"
         minSdk = 30
         targetSdk = 37
         versionCode = 1

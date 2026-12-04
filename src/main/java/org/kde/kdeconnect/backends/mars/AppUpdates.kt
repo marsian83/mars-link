@@ -45,7 +45,7 @@ object AppUpdates {
     private const val SPARE_BYTES = 64L * 1024 * 1024
     private const val NOTIFICATION_TAG = "mars-link update"
     private const val NOTIFICATION_ID = 1
-    private const val INSTALLED = "dev.marsian.link.UPDATE_INSTALLED"
+    private const val INSTALLED = "com.marslinux.link.UPDATE_INSTALLED"
     private val SHA256_HEX = Regex("[0-9a-f]{64}")
     private const val READ_BLOCK_BYTES = 1024 * 1024
 

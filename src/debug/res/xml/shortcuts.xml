@@ -7,7 +7,7 @@
         android:shortcutShortLabel="@string/quit_app_shortcut">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="dev.marsian.link.debug"
+            android:targetPackage="com.marslinux.link.debug"
             android:targetClass="org.kde.kdeconnect.QuitActivity" />
     </shortcut>
 </shortcuts>

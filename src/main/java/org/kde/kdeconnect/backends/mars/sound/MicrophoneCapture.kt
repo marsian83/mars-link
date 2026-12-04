@@ -15,7 +15,7 @@ import android.os.Looper
 import android.os.Process
 import android.util.Log
 import androidx.core.content.getSystemService
-import dev.marsian.link.LinkCore
+import com.marslinux.link.LinkCore
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.concurrent.thread

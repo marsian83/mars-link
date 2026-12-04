@@ -6,7 +6,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.WorkerThread
-import dev.marsian.link.LinkCore
+import com.marslinux.link.LinkCore
 import org.kde.kdeconnect.NetworkPacket
 import org.json.JSONArray
 import org.json.JSONObject

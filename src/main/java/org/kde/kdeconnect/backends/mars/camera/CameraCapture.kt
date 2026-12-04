@@ -21,7 +21,7 @@ import android.util.Range
 import android.view.OrientationEventListener
 import android.view.Surface
 import androidx.core.content.getSystemService
-import dev.marsian.link.LinkCore
+import com.marslinux.link.LinkCore
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor

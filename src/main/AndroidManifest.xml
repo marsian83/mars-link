@@ -177,7 +177,7 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
             android:name="org.kde.kdeconnect.backends.mars.display.DisplayActivity"
             android:exported="false"
             android:launchMode="singleTask"
-            android:taskAffinity="dev.marsian.link.display"
+            android:taskAffinity="com.marslinux.link.display"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
             android:resizeableActivity="true"

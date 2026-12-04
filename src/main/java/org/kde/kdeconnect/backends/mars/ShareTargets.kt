@@ -11,7 +11,7 @@ import org.kde.kdeconnect_tp.R
 object ShareTargets {
     private const val TAG = "MarsLink/Share"
     private const val PREFIX = "send:"
-    const val CATEGORY = "dev.marsian.link.category.SEND_TO_LAPTOP"
+    const val CATEGORY = "com.marslinux.link.category.SEND_TO_LAPTOP"
 
     @Volatile
     private var published: Map<String, String>? = null

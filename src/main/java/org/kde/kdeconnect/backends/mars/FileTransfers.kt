@@ -36,7 +36,7 @@ object FileTransfers {
     private const val MOST_TWINS = 10_000
     private const val MOST_EARLY = 64
     private const val EARLY_KEPT_MS = 60_000L
-    private const val CANCEL = "dev.marsian.link.CANCEL_TRANSFER"
+    private const val CANCEL = "com.marslinux.link.CANCEL_TRANSFER"
     private const val EXTRA_TRANSFER = "transfer"
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 

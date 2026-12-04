@@ -3,7 +3,7 @@ package org.kde.kdeconnect.backends.mars.sound
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import dev.marsian.link.LinkCore
+import com.marslinux.link.LinkCore
 import org.kde.kdeconnect.BackgroundService
 import org.kde.kdeconnect.NetworkPacket
 import org.kde.kdeconnect.backends.mars.Laptop

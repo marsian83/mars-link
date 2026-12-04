@@ -1,0 +1,72 @@
+package org.kde.kdeconnect.backends.mars.notify
+
+import android.app.NotificationManager
+
+data class Seen(
+    val ownApp: Boolean,
+    val ongoing: Boolean,
+    val groupSummary: Boolean,
+    val media: Boolean,
+    val importance: Int,
+    val hasWords: Boolean,
+)
+
+data class Choice(
+    val index: Int,
+    val label: String,
+    val takesText: Boolean,
+    val opensScreen: Boolean,
+    val suggested: Boolean,
+    val firesSomething: Boolean,
+)
+
+data class Picked(val buttons: List<NoteAction>, val reply: NoteAction?)
+
+object NotifyRules {
+    private const val MOST_BUTTONS = 3
+    private const val LONGEST_LABEL = 60
+
+    val INBOX_COVERED = setOf(
+        "com.whatsapp",
+        "com.whatsapp.w4b",
+        "org.telegram.messenger",
+        "org.telegram.messenger.web",
+        "org.telegram.messenger.beta",
+        "org.thunderdog.challegram",
+        "com.Slack",
+        "com.google.android.gm",
+    )
+
+    fun onByDefault(app: String): Boolean = app !in INBOX_COVERED
+
+    fun travels(seen: Seen): Boolean = when {
+        seen.ownApp || seen.ongoing || seen.groupSummary || seen.media -> false
+        seen.importance != NotificationManager.IMPORTANCE_UNSPECIFIED &&
+            seen.importance < NotificationManager.IMPORTANCE_LOW -> false
+        else -> seen.hasWords
+    }
+
+    fun quiet(importance: Int): Boolean = importance == NotificationManager.IMPORTANCE_LOW
+
+    fun pick(choices: List<Choice>): Picked {
+        val usable = choices.filter { it.firesSomething && !it.suggested && it.label.isNotBlank() }
+        val reply = usable.firstOrNull { it.takesText }
+        val buttons = usable
+            .filter { !it.takesText && !it.opensScreen }
+            .take(MOST_BUTTONS)
+            .map { NoteAction(it.index.toString(), it.label) }
+        return Picked(buttons, reply?.let { NoteAction(it.index.toString(), it.label) })
+    }
+
+    fun label(title: CharSequence?): String {
+        val clean = title?.toString().orEmpty().filter { !it.isISOControl() || it == '\n' }
+        val end = if (clean.codePointCount(0, clean.length) > LONGEST_LABEL) clean.offsetByCodePoints(0, LONGEST_LABEL) else clean.length
+        return clean.substring(0, end).trim()
+    }
+
+    fun matching(labels: List<String>, index: Int?, label: String): Int? {
+        if (label.isEmpty()) return null
+        if (index != null && labels.getOrNull(index) == label) return index
+        return labels.indexOf(label).takeIf { it >= 0 }
+    }
+}

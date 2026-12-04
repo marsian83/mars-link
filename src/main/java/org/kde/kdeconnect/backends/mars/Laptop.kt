@@ -27,6 +27,9 @@ data class Laptop(
     val onCable: Boolean
         get() = via == VIA_CABLE
 
+    val onBluetooth: Boolean
+        get() = via == VIA_BLUETOOTH
+
     fun deviceInfo() = DeviceInfo(
         id = key,
         name = name,
@@ -37,6 +40,7 @@ data class Laptop(
     companion object {
         private const val VIA_NETWORK = "network"
         private const val VIA_CABLE = "cable"
+        private const val VIA_BLUETOOTH = "bluetooth"
 
         fun from(row: JSONObject) = Laptop(
             key = row.getString("key"),

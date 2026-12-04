@@ -3,6 +3,7 @@ package org.kde.kdeconnect.backends.mars
 import android.Manifest
 import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
@@ -70,7 +71,7 @@ object Presence {
         wanted = laptops
         DirectGroup.follow(laptops)
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) return
-        val presences = if (Hotspot.on) emptySet() else laptops.filter { !it.onNetwork && it.group != null }.map(Laptop::presence).toSet()
+        val presences = if (Hotspot.on) emptySet() else laptops.filter(::lookedFor).map(Laptop::presence).toSet()
         if (presences == watching) return
         val scanner = context.getSystemService<BluetoothManager>()?.adapter?.bluetoothLeScanner ?: return
         val sightings = sightings(context)
@@ -139,7 +140,7 @@ object Presence {
     @Synchronized
     private fun restart(why: String) {
         val context = app ?: return
-        if (wanted.none { !it.onNetwork && it.group != null }) return
+        if (wanted.none(::lookedFor)) return
         LinkLog.add("scan", "restarting: $why")
         watching = null
         watch(context, wanted)
@@ -181,20 +182,23 @@ object Presence {
         ContextCompat.registerReceiver(applicationContext, power, events, ContextCompat.RECEIVER_EXPORTED)
     }
 
+    private fun lookedFor(laptop: Laptop) = !laptop.onNetwork && (laptop.group != null || !laptop.linked)
+
     @Synchronized
     @WorkerThread
-    fun seen(presences: Set<String>) {
+    fun seen(sightings: Map<String, BluetoothDevice>) {
         val now = SystemClock.elapsedRealtime()
         retryMs = RETRY_FIRST_MS
         if (Hotspot.on || now - lastJoinAt < JOIN_AGAIN_AFTER_MS) return
-        val nearby = Core.laptops().firstOrNull { it.presence in presences && !it.onNetwork } ?: return
-        val group = nearby.group ?: return
+        val nearby = Core.laptops().firstOrNull { it.presence in sightings && lookedFor(it) } ?: return
         lastJoinAt = now
         if (now - lastSightingLogAt >= SIGHTING_LOG_MS) {
             lastSightingLogAt = now
             LinkLog.add("scan", "marker seen")
         }
-        DirectGroup.join(group)
+        nearby.group?.let(DirectGroup::join)
+        val context = app ?: return
+        if (!nearby.linked) BluetoothChannel.link(context, nearby.key, nearby.presence, sightings[nearby.presence])
     }
 
     private fun sightings(context: Context): PendingIntent = PendingIntent.getBroadcast(
@@ -222,15 +226,14 @@ class LaptopSeenReceiver : BroadcastReceiver() {
         }
         val results = IntentCompat.getParcelableArrayListExtra(intent, BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT, ScanResult::class.java)
             ?: return
-        val presences = results
-            .flatMap { it.scanRecord?.serviceUuids.orEmpty() }
-            .map(ParcelUuid::toString)
-            .toSet()
+        val sightings = results
+            .flatMap { result -> result.scanRecord?.serviceUuids.orEmpty().map { it.toString() to result.device } }
+            .toMap()
         val pending = goAsync()
         ThreadHelper.runOnNewThread {
             try {
                 Reach.start(context)
-                Presence.seen(presences)
+                Presence.seen(sightings)
             } finally {
                 pending.finish()
             }

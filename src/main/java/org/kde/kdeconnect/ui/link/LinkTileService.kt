@@ -66,6 +66,7 @@ class LinkTileService : TileService() {
             tile.subtitle = getString(
                 when {
                     target.onCable -> R.string.link_tile_by_cable
+                    target.onBluetooth -> R.string.link_tile_over_bluetooth
                     target.linked -> R.string.link_tile_over_wifi
                     else -> R.string.link_not_nearby
                 }

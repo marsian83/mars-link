@@ -61,7 +61,12 @@ object LinkNotification {
     private fun summary(context: Context, known: List<Laptop>?, linked: List<Laptop>): String {
         if (linked.isNotEmpty()) {
             val ways = linked.joinToString(", ") { laptop ->
-                context.getString(if (laptop.onCable) R.string.mars_by_cable else R.string.mars_over_wifi, laptop.name)
+                val way = when {
+                    laptop.onCable -> R.string.mars_by_cable
+                    laptop.onBluetooth -> R.string.mars_over_bluetooth
+                    else -> R.string.mars_over_wifi
+                }
+                context.getString(way, laptop.name)
             }
             return context.getString(R.string.mars_linked_to, ways)
         }

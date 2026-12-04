@@ -2,6 +2,7 @@ package org.kde.kdeconnect.ui.link
 
 import android.Manifest
 import android.app.Application
+import android.bluetooth.BluetoothDevice
 import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,14 +11,18 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.kde.kdeconnect.backends.mars.BluetoothChannel
 import org.kde.kdeconnect.backends.mars.Core
 import org.kde.kdeconnect.backends.mars.DirectGroup
 import org.kde.kdeconnect.backends.mars.Group
 import org.kde.kdeconnect.backends.mars.Reach
 import org.kde.kdeconnect.backends.mars.Screen
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 
 class LaptopPairing(application: Application) : AndroidViewModel(application) {
@@ -57,6 +62,8 @@ class LaptopPairing(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private var pairing: Job? = null
+
     fun hold(code: String) {
         pending = code
     }
@@ -66,7 +73,8 @@ class LaptopPairing(application: Application) : AndroidViewModel(application) {
         val mine = ++attempt
         step = Step.Waiting
         val app = getApplication<Application>()
-        viewModelScope.launch {
+        pairing?.cancel()
+        pairing = viewModelScope.launch {
             val result = try {
                 Result.success(withContext(Dispatchers.IO) { pairWith(app, code) })
             } catch (cancelled: CancellationException) {
@@ -93,6 +101,8 @@ class LaptopPairing(application: Application) : AndroidViewModel(application) {
 
     fun backToScan() {
         attempt++
+        pairing?.cancel()
+        pairing = null
         pending = ""
         reaching = false
         step = Step.Scan
@@ -107,8 +117,22 @@ class LaptopPairing(application: Application) : AndroidViewModel(application) {
             withContext(Dispatchers.Main) { reaching = false }
         }
         val description = JSONObject(Screen.description(app).toString())
-        val laptop = Core.ask("join", "code" to code, "description" to description) as JSONObject
-        return laptop.optString("key", read.getString("laptop")) to laptop.getString("name")
+        val presence = read.optString("presence")
+        val nearby = presence.isNotEmpty()
+        val device = AtomicReference<BluetoothDevice?>()
+        val laptop = coroutineScope {
+            val bluetooth = if (nearby) launch { BluetoothChannel.carryJoin(app, presence, device::set) } else null
+            try {
+                Core.ask("join", "code" to code, "description" to description) as JSONObject
+            } finally {
+                bluetooth?.cancel()
+            }
+        }
+        val key = laptop.optString("key", read.getString("laptop"))
+        if (nearby && laptop.has("address") && laptop.optString("address").isEmpty()) {
+            BluetoothChannel.link(app, key, presence, device.get())
+        }
+        return key to laptop.getString("name")
     }
 
     companion object {

@@ -115,7 +115,7 @@ object DirectGroup {
         val group = laptop.group ?: return
         main.removeCallbacks(tick)
         if (Hotspot.on) return
-        when (val verdict = rejoin.check(SystemClock.elapsedRealtime(), laptop.linked, current.value == group.name)) {
+        when (val verdict = rejoin.check(SystemClock.elapsedRealtime(), laptop.linked && !laptop.onBluetooth, current.value == group.name)) {
             Rejoin.Verdict.Idle -> Unit
             is Rejoin.Verdict.Wait -> main.postDelayed(tick, verdict.ms)
             Rejoin.Verdict.Now -> {

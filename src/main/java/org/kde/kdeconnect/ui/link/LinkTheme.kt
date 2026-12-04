@@ -292,6 +292,7 @@ fun StatusDot(on: Boolean) {
 fun linkedText(laptop: Laptop): String = stringResource(
     when {
         laptop.onCable -> R.string.link_linked_by_cable
+        laptop.onBluetooth -> R.string.link_linked_over_bluetooth
         laptop.linked -> R.string.link_linked_over_wifi
         else -> R.string.link_not_nearby
     }

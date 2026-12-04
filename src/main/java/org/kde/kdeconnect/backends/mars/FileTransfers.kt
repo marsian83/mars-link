@@ -21,6 +21,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import org.json.JSONArray
 import org.json.JSONObject
+import org.kde.kdeconnect.backends.mars.clipboard.ClipPictures
 import org.kde.kdeconnect.helpers.NotificationHelper
 import org.kde.kdeconnect.helpers.ThreadHelper
 import org.kde.kdeconnect_tp.R
@@ -97,7 +98,7 @@ object FileTransfers {
     fun busy() = jobs.isNotEmpty()
 
     private fun onNotice(context: Context, notice: JSONObject) {
-        if (AppUpdates.handles(notice)) return
+        if (AppUpdates.handles(notice) || ClipPictures.took(context, notice)) return
         when (notice.optString("kind")) {
             "fileOffer" -> ThreadHelper.runOnNewThread { receive(context, notice) }
             "transferProgress" -> progressed(context, notice)

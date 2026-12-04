@@ -22,7 +22,6 @@ import org.kde.kdeconnect.NetworkPacket
 import org.kde.kdeconnect.helpers.ThreadHelper
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.security.MessageDigest
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -42,7 +41,6 @@ object Face : WallpaperManager.OnColorsChangedListener {
     private const val PICTURE_FILE = "face.jpg"
     private const val LONG_SIDE = 960
     private const val QUALITY = 85
-    private const val HASH_BYTES = 8
     private const val RGB = 0xffffff
 
     private var app: Context? = null
@@ -122,7 +120,7 @@ object Face : WallpaperManager.OnColorsChangedListener {
             .onFailure { Log.w(TAG, "the wallpaper could not be read", it) }
             .getOrNull() ?: return null
         file.writeBytes(bytes)
-        val hash = hash(bytes)
+        val hash = ShortHash.of(bytes)
         preferences.edit {
             putString(PICTURE_SOURCE, source)
             putString(PICTURE_HASH, hash)
@@ -145,9 +143,6 @@ object Face : WallpaperManager.OnColorsChangedListener {
         bitmap.recycle()
         return out.toByteArray()
     }
-
-    private fun hash(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).take(HASH_BYTES).joinToString("") { "%02x".format(it) }
 
     private fun preferences(context: Context) = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 

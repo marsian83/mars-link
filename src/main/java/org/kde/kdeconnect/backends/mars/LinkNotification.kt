@@ -9,10 +9,10 @@ import org.kde.kdeconnect.BackgroundService
 import org.kde.kdeconnect.backends.mars.camera.Camera
 import org.kde.kdeconnect.backends.mars.sound.Sound
 import org.kde.kdeconnect.helpers.NotificationHelper
-import org.kde.kdeconnect.plugins.clipboard.ClipboardFloatingActivity
-import org.kde.kdeconnect.plugins.clipboard.ClipboardPlugin
+import org.kde.kdeconnect.backends.mars.clipboard.CopyWatch
 import org.kde.kdeconnect.plugins.mpris.MprisMediaSession
 import org.kde.kdeconnect.ui.link.HomeActivity
+import org.kde.kdeconnect.ui.link.SendClipboardActivity
 import org.kde.kdeconnect_tp.R
 
 object LinkNotification {
@@ -51,8 +51,10 @@ object LinkNotification {
         if (active.isNotEmpty()) {
             notification.setStyle(NotificationCompat.BigTextStyle().bigText((active + summary).joinToString("\n")))
         }
-        if (linked.isNotEmpty() && !ClipboardPlugin.canSyncAutomatically(context)) {
-            val send = ClipboardFloatingActivity.getIntent(context, true).setAction(SEND_CLIPBOARD)
+        if (linked.isNotEmpty() && !CopyWatch.on(context)) {
+            val send = Intent(context, SendClipboardActivity::class.java)
+                .setAction(SEND_CLIPBOARD)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             notification.addAction(0, context.getString(R.string.mars_send_clipboard), PendingIntent.getActivity(context, 0, send, FLAGS))
         }
         return notification.build()

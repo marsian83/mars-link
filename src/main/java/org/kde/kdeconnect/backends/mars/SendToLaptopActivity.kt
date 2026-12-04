@@ -13,6 +13,8 @@ import androidx.annotation.WorkerThread
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import org.kde.kdeconnect.BackgroundService
+import org.kde.kdeconnect.backends.mars.clipboard.ClipPackets
+import org.kde.kdeconnect.backends.mars.clipboard.ClipSync
 import org.kde.kdeconnect.helpers.ThreadHelper
 import org.kde.kdeconnect_tp.R
 
@@ -116,7 +118,7 @@ class SendToLaptopActivity : Activity() {
             when (shared) {
                 is Shared.FileList -> Files.sendNow(applicationContext, laptop, shared.uris)
                 is Shared.WebLink -> report(laptop, R.string.mars_link_opened_on) { OpenLink.openOn(laptop, shared.url) }
-                is Shared.Text -> report(laptop, R.string.mars_text_copied_to) { LaptopClipboard.copyTo(laptop, shared.text) }
+                is Shared.Text -> sendText(laptop, shared.text)
             }
         } finally {
             runOnUiThread { finish() }
@@ -124,10 +126,25 @@ class SendToLaptopActivity : Activity() {
     }
 
     @WorkerThread
+    private fun sendText(laptop: String, text: String) {
+        if (ClipSync.speaks(laptop)) {
+            report(laptop, R.string.mars_text_copied_to) { Core.tell(laptop, ClipPackets.copy(text)) }
+            return
+        }
+        val linked = runCatching { Core.laptops() }.getOrDefault(emptyList()).any { it.key == laptop && it.linked }
+        say(laptop, if (linked) R.string.mars_cant_take_copies else R.string.mars_not_linked)
+    }
+
+    @WorkerThread
     private fun report(laptop: String, @StringRes done: Int, send: () -> Boolean) {
         val sent = runCatching(send).getOrDefault(false)
-        val words = getString(if (sent) done else R.string.mars_not_linked, Core.laptopName(laptop))
-        runOnUiThread { Toast.makeText(applicationContext, words, Toast.LENGTH_SHORT).show() }
+        say(laptop, if (sent) done else R.string.mars_not_linked)
+    }
+
+    @WorkerThread
+    private fun say(laptop: String, @StringRes words: Int) {
+        val said = getString(words, Core.laptopName(laptop))
+        runOnUiThread { Toast.makeText(applicationContext, said, Toast.LENGTH_SHORT).show() }
     }
 
     private fun shared(intent: Intent): Shared? {

@@ -48,9 +48,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.kde.kdeconnect.BackgroundService
 import org.kde.kdeconnect.backends.mars.Files
 import org.kde.kdeconnect.backends.mars.Laptop
+import org.kde.kdeconnect.backends.mars.clipboard.Clip
+import org.kde.kdeconnect.backends.mars.clipboard.DeviceClip
 import org.kde.kdeconnect.ui.PairWithLaptopActivity
 import org.kde.kdeconnect_tp.R
 
@@ -98,7 +102,7 @@ class HomeActivity : ComponentActivity() {
                             },
                             onSettings = ::openSettings,
                             onSendFiles = ::sendFiles,
-                            onSendClipboard = { Clipboard.send(this, it) },
+                            onSendClipboard = ::sendClipboard,
                         )
                     }
                 }
@@ -132,7 +136,7 @@ class HomeActivity : ComponentActivity() {
         val stamp = manager.primaryClipDescription?.timestamp ?: 0L
         if (stamp == clipStamp && stamp != 0L) return
         clipStamp = stamp
-        clip = Clipboard.read(this)
+        clip = DeviceClip.read(this)
     }
 
     private fun askMissingNearby() {
@@ -145,6 +149,11 @@ class HomeActivity : ComponentActivity() {
     private fun pair() = startActivity(Intent(this, PairWithLaptopActivity::class.java))
 
     private fun openSettings() = startActivity(Intent(this, LinkSettingsActivity::class.java))
+
+    private fun sendClipboard(laptop: Laptop) {
+        val clip = DeviceClip.read(this)
+        lifecycleScope.launch { Clipboard.send(this@HomeActivity, laptop, clip) }
+    }
 
     private fun sendFiles(laptop: Laptop) {
         sendingTo = laptop.key
@@ -221,6 +230,7 @@ private fun ClipButton(clip: Clip, onClick: () -> Unit) {
         Clip.Empty -> stringResource(R.string.link_clipboard_empty)
         Clip.Hidden -> stringResource(R.string.link_clipboard_hidden)
         is Clip.Text -> clip.text.lineSequence().map(String::trim).filter(String::isNotEmpty).joinToString(" ")
+        is Clip.Picture -> stringResource(R.string.link_clipboard_picture)
     }
     Column(
         modifier = Modifier
@@ -312,6 +322,7 @@ fun Welcome(onPair: () -> Unit) {
                     Ask(R.drawable.ic_link_bell, R.string.link_ask_notifications, R.string.link_ask_notifications_why)
                     Ask(R.drawable.ic_link_mic, R.string.link_ask_microphone, R.string.link_ask_microphone_why)
                     Ask(R.drawable.ic_link_batt, R.string.link_ask_background, R.string.link_ask_background_why)
+                    Ask(R.drawable.ic_link_copy, R.string.link_ask_copies, R.string.link_ask_copies_why)
                     if (!LocalContext.current.packageManager.canRequestPackageInstalls()) {
                         Ask(R.drawable.ic_link_update, R.string.link_ask_updates, R.string.link_ask_updates_why)
                     }

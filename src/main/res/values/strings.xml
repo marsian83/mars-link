@@ -14,10 +14,6 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
         We really appreciate your translations, but make sure to submit them by working with the proper team!
   -->
     <string name="kde_connect">mars-link</string>
-    <string name="pref_plugin_clipboard">Clipboard sync</string>
-    <string name="pref_plugin_clipboard_desc">Share the clipboard content</string>
-    <string name="pref_plugin_clipboard_sent">Clipboard Sent</string>
-    <string name="clipboard_preference_key_skip_sensitive" translatable="false">clipboard_skip_sensitive_sync</string>
     <string name="pref_plugin_mpris">Multimedia controls</string>
     <string name="pref_plugin_mpris_desc">Provides a remote control for your media player</string>
     <string name="pref_plugin_ping">Ping</string>
@@ -126,7 +122,6 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="link_clipboard_nothing">There\'s nothing to send on the clipboard</string>
     <string name="link_clipboard_kept">Hidden text stays on this phone</string>
     <string name="link_unreachable">%1$s isn\'t nearby</string>
-    <string name="link_clipboard_off">Clipboard is off for %1$s</string>
     <string name="link_welcome_title">Use this phone with your laptop</string>
     <string name="link_welcome_text">Send files and the clipboard both ways, and control the laptop\'s music from here.</string>
     <string name="link_asks">It will ask for</string>
@@ -146,6 +141,15 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="link_check_updates">Check for updates</string>
     <string name="link_show_wallpaper">Show my wallpaper</string>
     <string name="link_show_wallpaper_why">Laptops draw this device with your wallpaper instead of its colours. Android asks to allow access to all files for this.</string>
+    <string name="link_notify_section">Notifications on the laptop</string>
+    <string name="link_notify_show">Show this device\'s notifications</string>
+    <string name="link_notify_show_why">On linked laptops, with replies and actions. Chats the laptop\'s Inbox already shows start off.</string>
+    <string name="link_notify_allow">Allow notification access</string>
+    <string name="link_notify_allow_why">Opens Android\'s list. Turn on mars-link there.</string>
+    <string name="link_notify_restricted">Android says it\'s a restricted setting?</string>
+    <string name="link_notify_restricted_why">Open App info, tap ⋮, choose Allow restricted settings, then try again.</string>
+    <string name="link_notify_no_apps">Apps show here once they post a notification</string>
+    <string name="link_notify_hidden">New notification</string>
     <string name="link_check_asking">Asking the laptop…</string>
     <string name="link_check_no_laptop">No laptop is linked right now</string>
     <string name="link_check_no_answer">The laptop didn\'t answer</string>
@@ -181,6 +185,16 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="link_can_clipboard_why">Copy on one, paste on the other</string>
     <string name="link_can_music">Music controls</string>
     <string name="link_can_music_why">%1$s\'s music with your notifications and on the lock screen</string>
+    <string name="link_copies">Send copies on their own</string>
+    <string name="link_copies_why">What you copy goes to linked laptops without tapping Send clipboard. Android\'s Accessibility page turns it on.</string>
+    <string name="link_copies_restricted">Android says it\'s a restricted setting?</string>
+    <string name="link_copies_restricted_why">Open App info, tap ⋮, choose Allow restricted settings, then try again.</string>
+    <string name="link_ask_copies">Accessibility, if you like</string>
+    <string name="link_ask_copies_why">To send what you copy without tapping. Off until you turn it on in Settings.</string>
+    <string name="link_clipboard_picture">Picture</string>
+    <string name="copy_watch_label">mars-link copies</string>
+    <string name="copy_watch_summary">Sends what you copy to your linked laptop</string>
+    <string name="copy_watch_description">mars-link notices when you copy text or a picture and sends it to your linked laptops. It reads only what you copied, never password fields, and does nothing while no laptop is linked.</string>
     <string name="link_pair_another">Pair another laptop</string>
     <string name="link_unpair">Unpair %1$s</string>
     <string name="link_unpair_title">Unpair %1$s?</string>
@@ -197,6 +211,7 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="mars_nothing_to_send">Only files, links and text can be sent to the laptop</string>
     <string name="mars_link_opened_on">Opened on %1$s</string>
     <string name="mars_text_copied_to">Copied to %1$s</string>
+    <string name="mars_cant_take_copies">%1$s can\'t take copies yet</string>
     <string name="mars_sending">Sending %1$s to %2$s</string>
     <string name="mars_receiving">Receiving %1$s from %2$s</string>
     <string name="mars_amount">%1$s of %2$s</string>

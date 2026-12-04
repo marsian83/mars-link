@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,9 +45,9 @@ import org.kde.kdeconnect.backends.mars.Face
 import org.kde.kdeconnect.backends.mars.Laptop
 import org.kde.kdeconnect.backends.mars.Reach
 import org.kde.kdeconnect.backends.mars.UpdateCheck
+import org.kde.kdeconnect.backends.mars.clipboard.ClipSync
 import org.kde.kdeconnect.helpers.ThreadHelper
 import org.kde.kdeconnect.plugins.Plugin
-import org.kde.kdeconnect.plugins.clipboard.ClipboardPlugin
 import org.kde.kdeconnect.plugins.mpris.MprisPlugin
 import org.kde.kdeconnect.ui.PairWithLaptopActivity
 import org.kde.kdeconnect_tp.BuildConfig
@@ -84,6 +82,8 @@ class LinkSettingsActivity : ComponentActivity() {
                     switches = Switches(
                         can = { laptop, plugin -> Laptops.can(this, laptop.key, plugin) },
                         allow = { laptop, plugin, allowed -> Laptops.allow(this, laptop.key, plugin, allowed) },
+                        copies = { laptop -> ClipSync.allowed(this, laptop.key) },
+                        allowCopies = { laptop, allowed -> ClipSync.allow(this, laptop.key, allowed) },
                     ),
                     pairedAt = { Laptops.pairedAt(this, it.key) },
                     onBack = ::finish,
@@ -94,6 +94,8 @@ class LinkSettingsActivity : ComponentActivity() {
                     onCheckUpdates = ::checkUpdates,
                     wallpaperShown = wallpaperShown,
                     onShowWallpaper = ::showWallpaper,
+                    notifications = { NotificationsOnLaptop() },
+                    copies = { CopiesOnTheirOwn() },
                 )
             }
         }
@@ -138,6 +140,8 @@ class LinkSettingsActivity : ComponentActivity() {
 class Switches(
     val can: (Laptop, Class<out Plugin>) -> Boolean,
     val allow: (Laptop, Class<out Plugin>, Boolean) -> Unit,
+    val copies: (Laptop) -> Boolean = { true },
+    val allowCopies: (Laptop, Boolean) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -154,6 +158,8 @@ fun SettingsScreen(
     onCheckUpdates: () -> Unit = {},
     wallpaperShown: Boolean = false,
     onShowWallpaper: (Boolean) -> Unit = {},
+    notifications: @Composable () -> Unit = {},
+    copies: @Composable () -> Unit = {},
 ) {
     var unpairing by remember { mutableStateOf(asking) }
     Box(Modifier.fillMaxSize().systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
@@ -164,6 +170,8 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 laptops.forEach { laptop -> LaptopSettings(laptop, switches, pairedAt(laptop)) }
+                notifications()
+                copies()
                 LinkCard {
                     ListRow(
                         title = stringResource(R.string.link_show_wallpaper),
@@ -171,11 +179,7 @@ fun SettingsScreen(
                         wrap = true,
                         onClick = { onShowWallpaper(!wallpaperShown) },
                     ) {
-                        Switch(
-                            checked = wallpaperShown,
-                            onCheckedChange = onShowWallpaper,
-                            colors = SwitchDefaults.colors(checkedTrackColor = link.accent, checkedThumbColor = link.onAccent),
-                        )
+                        LinkSwitch(checked = wallpaperShown, onCheckedChange = onShowWallpaper)
                     }
                 }
                 onAllowUpdates?.let { allow ->
@@ -253,17 +257,29 @@ private fun LaptopSettings(laptop: Laptop, switches: Switches, pairedAt: Long?) 
     }
     SectionLabel(stringResource(R.string.link_can, laptop.name))
     LinkCard {
-        Can(laptop, switches, ClipboardPlugin::class.java, R.string.link_can_clipboard, stringResource(R.string.link_can_clipboard_why), false)
-        Can(laptop, switches, MprisPlugin::class.java, R.string.link_can_music, stringResource(R.string.link_can_music_why, laptop.name), false)
+        Can(
+            remember(laptop.key) { switches.copies(laptop) },
+            { switches.allowCopies(laptop, it) },
+            R.string.link_can_clipboard,
+            stringResource(R.string.link_can_clipboard_why),
+            false,
+        )
+        Can(
+            remember(laptop.key) { switches.can(laptop, MprisPlugin::class.java) },
+            { switches.allow(laptop, MprisPlugin::class.java, it) },
+            R.string.link_can_music,
+            stringResource(R.string.link_can_music_why, laptop.name),
+            false,
+        )
     }
 }
 
 @Composable
-private fun Can(laptop: Laptop, switches: Switches, plugin: Class<out Plugin>, @StringRes title: Int, why: String, divider: Boolean) {
-    var allowed by remember(laptop.key, plugin) { mutableStateOf(switches.can(laptop, plugin)) }
+private fun Can(allowedAtFirst: Boolean, onFlip: (Boolean) -> Unit, @StringRes title: Int, why: String, divider: Boolean) {
+    var allowed by remember(allowedAtFirst) { mutableStateOf(allowedAtFirst) }
     val flip = { now: Boolean ->
         allowed = now
-        switches.allow(laptop, plugin, now)
+        onFlip(now)
     }
     ListRow(
         title = stringResource(title),
@@ -272,11 +288,7 @@ private fun Can(laptop: Laptop, switches: Switches, plugin: Class<out Plugin>, @
         divider = divider,
         onClick = { flip(!allowed) },
     ) {
-        Switch(
-            checked = allowed,
-            onCheckedChange = flip,
-            colors = SwitchDefaults.colors(checkedTrackColor = link.accent, checkedThumbColor = link.onAccent),
-        )
+        LinkSwitch(checked = allowed, onCheckedChange = flip)
     }
 }
 

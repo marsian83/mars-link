@@ -13,10 +13,14 @@ import org.kde.kdeconnect.NetworkPacket
 import org.kde.kdeconnect.backends.BaseLinkProvider
 import org.kde.kdeconnect.backends.mars.camera.Camera
 import org.kde.kdeconnect.backends.mars.camera.CameraPackets
+import org.kde.kdeconnect.backends.mars.clipboard.ClipPackets
+import org.kde.kdeconnect.backends.mars.clipboard.ClipSync
 import org.kde.kdeconnect.backends.mars.display.DisplayPackets
 import org.kde.kdeconnect.backends.mars.display.DisplayRequests
 import org.kde.kdeconnect.backends.mars.info.Info
 import org.kde.kdeconnect.backends.mars.info.InfoPackets
+import org.kde.kdeconnect.backends.mars.notify.LaptopNotifications
+import org.kde.kdeconnect.backends.mars.notify.NotifyPackets
 import org.kde.kdeconnect.backends.mars.sound.Sound
 import org.kde.kdeconnect.backends.mars.sound.SoundPackets
 import org.kde.kdeconnect.helpers.ThreadHelper
@@ -41,6 +45,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
         Core.listen(notices)
         Screen.watch(context)
         Face.watch(context)
+        LaptopNotifications.start(context)
         ThreadHelper.runOnNewThread {
             refresh()
             Cable.reopen(context)
@@ -64,6 +69,8 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             Sound.linkEnded(link.deviceId)
             Camera.linkEnded(link.deviceId)
             Info.linkEnded(link.deviceId)
+            LaptopNotifications.linkEnded(link.deviceId)
+            ClipSync.linkEnded(link.deviceId)
             onConnectionLost(link)
         }
     }
@@ -106,6 +113,14 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             Info.onPacket(link.deviceId, packet)
             return
         }
+        if (packet.type in NotifyPackets.INCOMING) {
+            LaptopNotifications.onPacket(link.deviceId, packet)
+            return
+        }
+        if (packet.type in ClipPackets.INCOMING) {
+            ClipSync.onPacket(context, link.deviceId, link.deviceInfo.name, packet)
+            return
+        }
         if (packet.type in OpenLink.INCOMING) {
             OpenLink.onPacket(context, link.deviceInfo.name, link.deviceId, packet)
             return
@@ -114,6 +129,8 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             link.packetReceived(packet)
             return
         }
+        LaptopNotifications.laptopAnswered(link.deviceId, packet.getStringSet(INCOMING))
+        ClipSync.capabilitiesTold(context, link.deviceId, packet.getStringSet(INCOMING))
         onDeviceInfoUpdated(
             link.deviceInfo.copy(
                 incomingCapabilities = packet.getStringSet(INCOMING),
@@ -126,10 +143,10 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
         val packet = NetworkPacket(CAPABILITIES)
         packet[INCOMING] = PluginFactory.incomingCapabilities + FileTransfers.PACKETS + DisplayPackets.INCOMING +
             BluetoothHid.INCOMING + SoundPackets.INCOMING + CameraPackets.INCOMING + InfoPackets.INCOMING + Face.INCOMING + OpenLink.INCOMING +
-            AppUpdates.LATEST
+            NotifyPackets.INCOMING + ClipPackets.INCOMING + AppUpdates.LATEST
         packet[OUTGOING] = PluginFactory.outgoingCapabilities + Screen.PACKET + FileTransfers.PACKETS +
             DisplayPackets.OUTGOING + BluetoothHid.OUTGOING + SoundPackets.OUTGOING + CameraPackets.OUTGOING + InfoPackets.OUTGOING + Face.OUTGOING +
-            OpenLink.OUTGOING + LaptopClipboard.OUTGOING + AppUpdates.CHECK
+            OpenLink.OUTGOING + ClipPackets.OUTGOING + NotifyPackets.OUTGOING + AppUpdates.CHECK
         packet[APP_VERSION] = AppUpdates.versionCode(context)
         Core.tell(laptop.key, packet)
     }

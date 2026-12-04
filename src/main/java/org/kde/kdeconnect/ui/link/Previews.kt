@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import org.kde.kdeconnect.backends.mars.Laptop
+import org.kde.kdeconnect.backends.mars.clipboard.Clip
 
 private val marstop = Laptop("marstop-key", "marstop", "cable", "", null)
 private val riyabook = Laptop("riyabook-key", "riyabook", null, "", null)

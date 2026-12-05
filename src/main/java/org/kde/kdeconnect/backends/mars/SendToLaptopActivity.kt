@@ -32,26 +32,77 @@ class SendToLaptopActivity : Activity() {
         ThreadHelper.runOnNewThread {
             val laptops = runCatching { Core.laptops() }.getOrDefault(emptyList())
             val linked = laptops.filter(Laptop::linked)
-            val target = chosen ?: (linked.singleOrNull() ?: laptops.singleOrNull())?.key
-            when {
-                target != null -> deliverAndFinish(target, shared)
-                laptops.isEmpty() -> runOnUiThread {
-                    Toast.makeText(this, R.string.mars_none_paired, Toast.LENGTH_SHORT).show()
-                    finish()
+            val candidates = linked.ifEmpty { laptops }
+            val chosenLaptop = chosen?.let { key -> laptops.firstOrNull { it.key == key } }
+            val preview = preview(shared)
+            runOnUiThread {
+                when {
+                    laptops.isEmpty() -> {
+                        Toast.makeText(this, R.string.mars_none_paired, Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+                    chosenLaptop != null -> confirm(chosenLaptop, candidates, shared, preview)
+                    candidates.size == 1 -> confirm(candidates.first(), candidates, shared, preview)
+                    else -> choose(candidates, shared, preview)
                 }
-                else -> runOnUiThread { pick(linked.ifEmpty { laptops }, shared) }
             }
         }
     }
 
-    private fun pick(laptops: List<Laptop>, shared: Shared) {
+    private fun confirm(laptop: Laptop, others: List<Laptop>, shared: Shared, preview: String) {
+        if (isFinishing || isDestroyed) return
+        val dialog = AlertDialog.Builder(this, dialogTheme())
+            .setTitle(getString(R.string.mars_send_to, laptop.name))
+            .setMessage(preview)
+            .setPositiveButton(R.string.mars_send) { _, _ ->
+                ThreadHelper.runOnNewThread { deliverAndFinish(laptop.key, shared) }
+            }
+            .setNegativeButton(R.string.mars_cancel) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+        if (others.size > 1) {
+            dialog.setNeutralButton(R.string.mars_change_laptop) { _, _ -> choose(others, shared, preview) }
+        }
+        dialog.show().window?.decorView?.filterTouchesWhenObscured = true
+    }
+
+    private fun choose(laptops: List<Laptop>, shared: Shared, preview: String) {
+        if (isFinishing || isDestroyed) return
         AlertDialog.Builder(this, dialogTheme())
             .setTitle(R.string.mars_pick_laptop)
             .setItems(laptops.map(Laptop::name).toTypedArray()) { _, which ->
-                ThreadHelper.runOnNewThread { deliverAndFinish(laptops[which].key, shared) }
+                confirm(laptops[which], laptops, shared, preview)
             }
             .setOnCancelListener { finish() }
             .show()
+            .window?.decorView?.filterTouchesWhenObscured = true
+    }
+
+    @WorkerThread
+    private fun preview(shared: Shared): String = displayable(
+        when (shared) {
+            is Shared.FileList -> filesPreview(shared.uris)
+            is Shared.WebLink -> shared.url
+            is Shared.Text -> shared.text
+        }
+    )
+
+    @WorkerThread
+    private fun filesPreview(uris: List<Uri>): String {
+        val (names, mimes) = Files.describe(applicationContext, uris)
+        names.singleOrNull()?.let { return it }
+        val shown = names.take(MAX_NAMES_SHOWN)
+        val more = names.size - shown.size
+        return buildList {
+            add(FileTransfers.what(applicationContext, names, mimes))
+            addAll(shown)
+            if (more > 0) add(getString(R.string.mars_and_more, more))
+        }.joinToString("\n")
+    }
+
+    private fun displayable(text: String): String {
+        val visible = text.filter { it == '\n' || (it.category != CharCategory.CONTROL && it.category != CharCategory.FORMAT) }
+        if (visible.length <= PREVIEW_CHARS) return visible
+        return visible.take(PREVIEW_CHARS).trimEnd() + "\n" + getString(R.string.mars_more_chars, visible.length - PREVIEW_CHARS)
     }
 
     private fun dialogTheme(): Int {
@@ -105,5 +156,7 @@ class SendToLaptopActivity : Activity() {
 
     companion object {
         const val EXTRA_LAPTOP = "com.marslinux.link.LAPTOP"
+        private const val PREVIEW_CHARS = 4000
+        private const val MAX_NAMES_SHOWN = 20
     }
 }

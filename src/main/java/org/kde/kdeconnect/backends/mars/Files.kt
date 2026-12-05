@@ -60,6 +60,15 @@ object Files {
         FileTransfers.sending(context, transfer.toLong(), name, names, mimes)
     }
 
+    fun describe(context: Context, uris: List<Uri>): Pair<List<String>, List<String>> {
+        val resolver = context.contentResolver
+        val names = uris.map { displayName(context, it) }
+        val mimes = uris.zip(names) { uri, name ->
+            FileTransfers.mimeOf(name, runCatching { resolver.getType(uri) }.getOrNull())
+        }
+        return names to mimes
+    }
+
     private fun open(context: Context, uri: Uri): Opened {
         val resolver = context.contentResolver
         val name = displayName(context, uri)

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <share-target android:targetClass="org.kde.kdeconnect.backends.mars.SendToLaptopActivity">
+    <share-target android:targetClass="com.marslinux.link.backends.mars.SendToLaptopActivity">
         <data android:mimeType="*/*" />
         <category android:name="com.marslinux.link.category.SEND_TO_LAPTOP" />
     </share-target>

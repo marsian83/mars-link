@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="KdeConnectThemeBase" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar" />
+    <style name="LinkThemeBase" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar" />
 
-    <style name="KdeConnectTheme" parent="KdeConnectThemeBase" />
+    <style name="LinkTheme" parent="LinkThemeBase" />
 
-    <style name="KdeConnectThemeBase.NoActionBar" parent="KdeConnectTheme">
+    <style name="LinkThemeBase.NoActionBar" parent="LinkTheme">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
     </style>
 
-    <style name="KdeConnectTheme.NoActionBar" parent="KdeConnectThemeBase.NoActionBar">
+    <style name="LinkTheme.NoActionBar" parent="LinkThemeBase.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
     </style>

@@ -2,8 +2,9 @@
 
 <!--
 SPDX-FileCopyrightText: 2023 Albert Vaca Cintora <albertvaka@gmail.com>
+Modified for mars-link, 2026.
 
-SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+SPDX-License-Identifier: GPL-3.0-only
 -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -41,10 +42,6 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
@@ -56,23 +53,21 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/mars_app_name"
-        android:banner="@mipmap/ic_launcher_banner"
         android:supportsRtl="true"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:theme="@style/KdeConnectTheme.NoActionBar"
-        android:name="org.kde.kdeconnect.KdeConnect"
+        android:theme="@style/LinkTheme.NoActionBar"
+        android:name="com.marslinux.link.LinkApp"
         android:enableOnBackInvokedCallback="true">
 
         <service
-            android:name="org.kde.kdeconnect.BackgroundService"
+            android:name="com.marslinux.link.BackgroundService"
             android:foregroundServiceType="connectedDevice|microphone|camera"
-            android:icon="@drawable/icon"
             android:enabled="true" />
 
         <activity
-            android:name="org.kde.kdeconnect.ui.link.HomeActivity"
+            android:name="com.marslinux.link.ui.link.HomeActivity"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>
@@ -88,11 +83,11 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
                 android:resource="@xml/shortcuts" />
         </activity>
         <activity
-            android:name="org.kde.kdeconnect.ui.link.LinkSettingsActivity"
+            android:name="com.marslinux.link.ui.link.LinkSettingsActivity"
             android:label="@string/link_settings"
             android:exported="false" />
         <activity
-            android:name="org.kde.kdeconnect.ui.link.SendClipboardActivity"
+            android:name="com.marslinux.link.ui.link.SendClipboardActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"
@@ -102,7 +97,7 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
             tools:node="remove" />
         <activity
-            android:name="org.kde.kdeconnect.ui.PairWithLaptopActivity"
+            android:name="com.marslinux.link.ui.PairWithLaptopActivity"
             android:label="@string/link_pair"
             android:exported="true"
             android:launchMode="singleTop">
@@ -114,7 +109,7 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
             </intent-filter>
         </activity>
         <activity
-            android:name="org.kde.kdeconnect.backends.mars.CableActivity"
+            android:name="com.marslinux.link.backends.mars.CableActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
@@ -127,10 +122,15 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
                 android:resource="@xml/mars_accessory" />
         </activity>
         <receiver
-            android:name="org.kde.kdeconnect.backends.mars.LaptopSeenReceiver"
+            android:name="com.marslinux.link.backends.mars.LaptopSeenReceiver"
             android:exported="false" />
 
-        <receiver android:name="org.kde.kdeconnect.KdeConnectBroadcastReceiver"
+        <activity
+            android:name="com.marslinux.link.ui.link.AboutActivity"
+            android:label="@string/link_about"
+            android:exported="false" />
+
+        <receiver android:name="com.marslinux.link.StartReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
@@ -140,14 +140,14 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
             </intent-filter>
         </receiver>
 
-        <receiver android:name="org.kde.kdeconnect.plugins.mpris.MprisMediaNotificationReceiver"
+        <receiver android:name="com.marslinux.link.plugins.mpris.MprisMediaNotificationReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
         <activity
-            android:name="org.kde.kdeconnect.backends.mars.SendToLaptopActivity"
+            android:name="com.marslinux.link.backends.mars.SendToLaptopActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:label="@string/mars_share_label"
@@ -165,10 +165,10 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
             </intent-filter>
         </activity>
         <receiver
-            android:name="org.kde.kdeconnect.backends.mars.FileTransfers$TransferCancelReceiver"
+            android:name="com.marslinux.link.backends.mars.FileTransfers$TransferCancelReceiver"
             android:exported="false" />
         <activity
-            android:name="org.kde.kdeconnect.backends.mars.display.DisplayActivity"
+            android:name="com.marslinux.link.backends.mars.display.DisplayActivity"
             android:exported="false"
             android:launchMode="singleTask"
             android:taskAffinity="com.marslinux.link.display"
@@ -178,31 +178,18 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
             android:showWhenLocked="false"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
         <receiver
-            android:name="org.kde.kdeconnect.backends.mars.display.DisplayRequests$DisplayRequestReceiver"
+            android:name="com.marslinux.link.backends.mars.display.DisplayRequests$DisplayRequestReceiver"
             android:exported="false" />
         <activity
-            android:name="org.kde.kdeconnect.backends.mars.sound.AllowSoundActivity"
+            android:name="com.marslinux.link.backends.mars.sound.AllowSoundActivity"
             android:exported="false"
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver
-            android:name="org.kde.kdeconnect.backends.mars.AppUpdates$InstallResultReceiver"
+            android:name="com.marslinux.link.backends.mars.AppUpdates$InstallResultReceiver"
             android:exported="false" />
-
-        <service
-            android:name="org.kde.kdeconnect.backends.mars.clipboard.CopyWatchService"
-            android:exported="true"
-            android:label="@string/copy_watch_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/copy_watch" />
-        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -215,7 +202,7 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
         </provider>
 
         <service
-            android:name="org.kde.kdeconnect.ui.link.LinkTileService"
+            android:name="com.marslinux.link.ui.link.LinkTileService"
             android:icon="@drawable/ic_link_laptop"
             android:exported="true"
             android:label="@string/mars_app_name"
@@ -226,7 +213,7 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
         </service>
 
         <service
-            android:name="org.kde.kdeconnect.backends.mars.notify.NotificationsListener"
+            android:name="com.marslinux.link.backends.mars.notify.NotificationsListener"
             android:exported="true"
             android:label="@string/mars_app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -241,7 +228,6 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     </application>
 
     <queries>
-        <package android:name="com.android.systemui" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

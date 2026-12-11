@@ -2,30 +2,16 @@
 
 <!--
 SPDX-FileCopyrightText: 2023 Albert Vaca Cintora <albertvaka@gmail.com>
+Modified for mars-link, 2026.
 
-SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+SPDX-License-Identifier: GPL-3.0-only
 -->
 
 <resources>
-  <!--  # Dear potential translators:
-
-        Thank you for your interest in KDE Connect! We do not actually handle our own translations.
-        All translations for all KDE apps are handled by the [localization team](https://l10n.kde.org).
-        We really appreciate your translations, but make sure to submit them by working with the proper team!
-  -->
-    <string name="kde_connect">mars-link</string>
     <string name="pref_plugin_mpris">Multimedia controls</string>
     <string name="pref_plugin_mpris_desc">Provides a remote control for your media player</string>
     <string name="pref_plugin_ping">Ping</string>
     <string name="pref_plugin_ping_desc">Send and receive pings</string>
-
-
-
-
-
-
-
-
 
     <string name="error_not_reachable">Device not reachable</string>
     <string name="error_timed_out">Timed out</string>
@@ -38,55 +24,17 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="mpris_next">Next</string>
     <string name="mpris_notification_key" translatable="false">mpris_notification_enabled</string>
 
-
-
-
-
-
-
-
     <string name="notification_channel_default">Other notifications</string>
     <string name="notification_channel_filetransfer">Incoming file transfer</string>
     <string name="notification_channel_filetransfer_complete">Incoming file transfer complete</string>
     <string name="notification_channel_filetransfer_upload">Outgoing file transfer</string>
     <string name="notification_channel_filetransfer_error">File transfer error</string>
 
-
     <string name="runcommand_notreachable">Device is not reachable</string>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    <!-- Authors tasks -->
-
-
-
-
 
     <string name="mpris_keepwatching">Continue playing</string>
     <string name="mpris_keepwatching_key" translatable="false">mpris_keepwatching_enabled</string>
     <string name="notification_channel_keepwatching">Continue playing</string>
-
-
-
-
 
     <string name="mars_linked_to">Linked to %1$s</string>
     <string name="mars_by_cable">%1$s · by cable</string>
@@ -118,6 +66,13 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="link_files_saved_many">Files from your laptops are saved in Downloads › mars-link.</string>
     <string name="link_settings">Settings</string>
     <string name="link_back">Back</string>
+    <string name="link_about">About mars-link</string>
+    <string name="link_about_version">Version %1$s</string>
+    <string name="link_about_copyright">© 2013–2026 mars-link authors and contributors</string>
+    <string name="link_about_free">Free software under the GNU GPL v3. You may share it under that licence. It comes with no warranty.</string>
+    <string name="link_about_licence">View licence</string>
+    <string name="link_licence">Licence</string>
+    <string name="link_picture_failed">That picture couldn\'t be read</string>
     <string name="link_clipboard_sent">Clipboard sent to %1$s</string>
     <string name="link_clipboard_nothing">There\'s nothing to send on the clipboard</string>
     <string name="link_clipboard_kept">Hidden text stays on this phone</string>
@@ -140,7 +95,7 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="link_allow_updates">Allow updates from the laptop</string>
     <string name="link_check_updates">Check for updates</string>
     <string name="link_show_wallpaper">Show my wallpaper</string>
-    <string name="link_show_wallpaper_why">Laptops draw this device with your wallpaper instead of its colours. Android asks to allow access to all files for this.</string>
+    <string name="link_show_wallpaper_why">Laptops draw this device in your wallpaper\'s colours. Turn this on and pick the same picture to show that instead.</string>
     <string name="link_notify_section">Notifications on the laptop</string>
     <string name="link_notify_show">Show this device\'s notifications</string>
     <string name="link_notify_show_why">On linked laptops, with replies and actions. Chats the laptop\'s Inbox already shows start off.</string>
@@ -185,20 +140,12 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="link_can_clipboard_why">Copy on one, paste on the other</string>
     <string name="link_can_music">Music controls</string>
     <string name="link_can_music_why">%1$s\'s music with your notifications and on the lock screen</string>
-    <string name="link_copies">Send copies on their own</string>
-    <string name="link_copies_why">What you copy goes to linked laptops without tapping Send clipboard. Android\'s Accessibility page turns it on.</string>
-    <string name="link_ask_copies">Accessibility, if you like</string>
-    <string name="link_ask_copies_why">To send what you copy without tapping. Off until you turn it on in Settings.</string>
     <string name="link_clipboard_picture">Picture</string>
-    <string name="copy_watch_label">mars-link copies</string>
-    <string name="copy_watch_summary">Sends what you copy to your linked laptop</string>
-    <string name="copy_watch_description">mars-link notices when you copy text or a picture and sends it to your linked laptops. It reads only what you copied, never password fields, and does nothing while no laptop is linked.</string>
     <string name="link_pair_another">Pair another laptop</string>
     <string name="link_unpair">Unpair %1$s</string>
     <string name="link_unpair_title">Unpair %1$s?</string>
     <string name="link_unpair_button">Unpair</string>
     <string name="link_unpair_text">%1$s won\'t see this phone until you pair again.</string>
-    <string name="link_version">mars-link %1$s</string>
     <string name="mars_share_label">Send to laptop</string>
     <string name="mars_send_to">Send to %1$s</string>
     <string name="mars_send">Send</string>

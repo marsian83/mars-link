@@ -43,7 +43,7 @@ kotlin {
 }
 
 android {
-    namespace = "org.kde.kdeconnect_tp"
+    namespace = "com.marslinux.link"
     compileSdk = 37
     defaultConfig {
         applicationId = "com.marslinux.link"
@@ -80,12 +80,6 @@ android {
         }
     }
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
         if (releaseKey.isFile && releasePassword.isFile) {
             create("release") {
                 val password = releasePassword.readText().trim()
@@ -100,7 +94,6 @@ android {
         getByName("debug") {
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
@@ -117,7 +110,7 @@ android {
 }
 
 ksp {
-    arg("com.albertvaka.classindexksp.annotations", "org.kde.kdeconnect.plugins.PluginFactory.LoadablePlugin")
+    arg("com.albertvaka.classindexksp.annotations", "com.marslinux.link.plugins.PluginFactory.LoadablePlugin")
 }
 
 androidComponents {

@@ -10,7 +10,6 @@ local.properties
 /classes/
 *.iml
 *.keystore
-!debug.keystore
 .directory
 GPUCache/
 /release/

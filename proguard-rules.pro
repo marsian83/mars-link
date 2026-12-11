@@ -3,4 +3,4 @@
 
 -keep class com.marslinux.link.LinkCore { native <methods>; }
 
--keep @org.kde.kdeconnect.plugins.PluginFactory$LoadablePlugin class * { <init>(); }
+-keep @com.marslinux.link.plugins.PluginFactory$LoadablePlugin class * { <init>(); }

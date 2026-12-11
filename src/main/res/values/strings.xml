@@ -72,7 +72,6 @@ SPDX-License-Identifier: GPL-3.0-only
     <string name="link_about_free">Free software under the GNU GPL v3. You may share it under that licence. It comes with no warranty.</string>
     <string name="link_about_licence">View licence</string>
     <string name="link_licence">Licence</string>
-    <string name="link_picture_failed">That picture couldn\'t be read</string>
     <string name="link_clipboard_sent">Clipboard sent to %1$s</string>
     <string name="link_clipboard_nothing">There\'s nothing to send on the clipboard</string>
     <string name="link_clipboard_kept">Hidden text stays on this phone</string>
@@ -94,8 +93,6 @@ SPDX-License-Identifier: GPL-3.0-only
     <string name="link_ask_updates_why">So the laptop can keep mars-link up to date</string>
     <string name="link_allow_updates">Allow updates from the laptop</string>
     <string name="link_check_updates">Check for updates</string>
-    <string name="link_show_wallpaper">Show my wallpaper</string>
-    <string name="link_show_wallpaper_why">Laptops draw this device in your wallpaper\'s colours. Turn this on and pick the same picture to show that instead.</string>
     <string name="link_notify_section">Notifications on the laptop</string>
     <string name="link_notify_show">Show this device\'s notifications</string>
     <string name="link_notify_show_why">On linked laptops, with replies and actions. Chats the laptop\'s Inbox already shows start off.</string>

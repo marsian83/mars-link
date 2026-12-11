@@ -92,10 +92,6 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             ThreadHelper.runOnNewThread { BluetoothHid.onPacket(link.deviceId, packet) }
             return
         }
-        if (packet.type in Face.INCOMING) {
-            ThreadHelper.runOnNewThread { Face.onAsk(context, link.deviceId, packet) }
-            return
-        }
         if (packet.type == AppUpdates.LATEST) {
             AppUpdates.onLatest(context, packet)
             return
@@ -145,7 +141,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
     private fun tellCapabilities(laptop: String) {
         val packet = NetworkPacket(CAPABILITIES)
         packet[INCOMING] = PluginFactory.incomingCapabilities + FileTransfers.PACKETS + DisplayPackets.INCOMING +
-            BluetoothHid.INCOMING + SoundPackets.INCOMING + CameraPackets.INCOMING + InfoPackets.INCOMING + Face.INCOMING + OpenLink.INCOMING +
+            BluetoothHid.INCOMING + SoundPackets.INCOMING + CameraPackets.INCOMING + InfoPackets.INCOMING + OpenLink.INCOMING +
             NotifyPackets.INCOMING + ClipPackets.accepted(ClipSync.allowed(context, laptop)) + AppUpdates.LATEST
         packet[OUTGOING] = PluginFactory.outgoingCapabilities + Screen.PACKET + FileTransfers.PACKETS +
             DisplayPackets.OUTGOING + BluetoothHid.OUTGOING + SoundPackets.OUTGOING + CameraPackets.OUTGOING + InfoPackets.OUTGOING + Face.OUTGOING +

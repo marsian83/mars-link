@@ -6,12 +6,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.format.DateFormat
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,14 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import com.marslinux.link.LinkApp
 import com.marslinux.link.backends.mars.AppUpdates
 import com.marslinux.link.backends.mars.Core
-import com.marslinux.link.backends.mars.Face
 import com.marslinux.link.backends.mars.Laptop
 import com.marslinux.link.backends.mars.Reach
 import com.marslinux.link.backends.mars.UpdateCheck
@@ -63,13 +55,10 @@ import java.util.Locale
 
 class LinkSettingsActivity : ComponentActivity() {
     private var updatesAllowed by mutableStateOf(true)
-    private var wallpaperShown by mutableStateOf(false)
-    private val pickPicture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(::picked) }
 
     override fun onResume() {
         super.onResume()
         updatesAllowed = packageManager.canRequestPackageInstalls()
-        wallpaperShown = Face.pictureShown(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,8 +85,6 @@ class LinkSettingsActivity : ComponentActivity() {
                     onAllowUpdates = if (updatesAllowed) null else ::allowUpdates,
                     updateCheck = AppUpdates.checked.collectAsState().value,
                     onCheckUpdates = ::checkUpdates,
-                    wallpaperShown = wallpaperShown,
-                    onShowWallpaper = ::showWallpaper,
                     notifications = { NotificationsOnLaptop() },
                     onAbout = { startActivity(Intent(this, AboutActivity::class.java)) },
                 )
@@ -108,25 +95,6 @@ class LinkSettingsActivity : ComponentActivity() {
     private fun allowUpdates() {
         val request = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
         runCatching { startActivity(request) }
-    }
-
-    private fun showWallpaper(show: Boolean) {
-        if (show) {
-            pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            return
-        }
-        wallpaperShown = false
-        val app = applicationContext
-        ThreadHelper.runOnNewThread { Face.hidePicture(app) }
-    }
-
-    private fun picked(picture: Uri) {
-        val app = applicationContext
-        lifecycleScope.launch {
-            val shown = withContext(Dispatchers.IO) { Face.showPicture(app, picture) }
-            if (!shown) Toast.makeText(app, R.string.link_picture_failed, Toast.LENGTH_SHORT).show()
-            wallpaperShown = Face.pictureShown(app)
-        }
     }
 
     private fun checkUpdates() {
@@ -168,8 +136,6 @@ fun SettingsScreen(
     onAllowUpdates: (() -> Unit)? = null,
     updateCheck: UpdateCheck = UpdateCheck.IDLE,
     onCheckUpdates: () -> Unit = {},
-    wallpaperShown: Boolean = false,
-    onShowWallpaper: (Boolean) -> Unit = {},
     notifications: @Composable () -> Unit = {},
     onAbout: () -> Unit = {},
 ) {
@@ -183,16 +149,6 @@ fun SettingsScreen(
             ) {
                 laptops.forEach { laptop -> LaptopSettings(laptop, switches, pairedAt(laptop)) }
                 notifications()
-                LinkCard {
-                    ListRow(
-                        title = stringResource(R.string.link_show_wallpaper),
-                        subtitle = stringResource(R.string.link_show_wallpaper_why),
-                        wrap = true,
-                        onClick = { onShowWallpaper(!wallpaperShown) },
-                    ) {
-                        LinkSwitch(checked = wallpaperShown, onCheckedChange = onShowWallpaper)
-                    }
-                }
                 onAllowUpdates?.let { allow ->
                     LinkCard {
                         ListRow(

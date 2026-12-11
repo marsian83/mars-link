@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.core.content.getSystemService
@@ -25,11 +24,5 @@ object CopyWatch {
         val details = Intent(DETAILS).putExtra(Intent.EXTRA_COMPONENT_NAME, ours).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val list = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(details) }.recoverCatching { context.startActivity(list) }
-    }
-
-    fun openAppInfo(context: Context) {
-        val info = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(info) }
     }
 }

@@ -3,7 +3,6 @@ package org.kde.kdeconnect.ui.link
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,8 +60,8 @@ fun NotificationsOnLaptop() {
                 onClick = { openAccess(context) },
             )
             ListRow(
-                title = stringResource(R.string.link_notify_restricted),
-                subtitle = stringResource(R.string.link_notify_restricted_why),
+                title = stringResource(R.string.link_restricted),
+                subtitle = stringResource(R.string.link_restricted_why),
                 wrap = true,
                 divider = true,
                 onClick = { openAppInfo(context) },
@@ -96,9 +95,4 @@ private fun openAccess(context: Context) {
     } catch (_: ActivityNotFoundException) {
         runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
     }
-}
-
-private fun openAppInfo(context: Context) {
-    val info = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-    runCatching { context.startActivity(info) }
 }

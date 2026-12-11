@@ -33,11 +33,11 @@ fun CopiesOnTheirOwn() {
         }
         if (!on) {
             ListRow(
-                title = stringResource(R.string.link_copies_restricted),
-                subtitle = stringResource(R.string.link_copies_restricted_why),
+                title = stringResource(R.string.link_restricted),
+                subtitle = stringResource(R.string.link_restricted_why),
                 wrap = true,
                 divider = true,
-                onClick = { CopyWatch.openAppInfo(context) },
+                onClick = { openAppInfo(context) },
             )
         }
     }

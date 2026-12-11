@@ -146,8 +146,8 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="link_notify_show_why">On linked laptops, with replies and actions. Chats the laptop\'s Inbox already shows start off.</string>
     <string name="link_notify_allow">Allow notification access</string>
     <string name="link_notify_allow_why">Opens Android\'s list. Turn on mars-link there.</string>
-    <string name="link_notify_restricted">Android says it\'s a restricted setting?</string>
-    <string name="link_notify_restricted_why">Open App info, tap ⋮, choose Allow restricted settings, then try again.</string>
+    <string name="link_restricted">Android says it\'s a restricted setting?</string>
+    <string name="link_restricted_why">Open App info, tap ⋮, choose Allow restricted settings, then try again.</string>
     <string name="link_notify_no_apps">Apps show here once they post a notification</string>
     <string name="link_notify_hidden">New notification</string>
     <string name="link_check_asking">Asking the laptop…</string>
@@ -187,8 +187,6 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="link_can_music_why">%1$s\'s music with your notifications and on the lock screen</string>
     <string name="link_copies">Send copies on their own</string>
     <string name="link_copies_why">What you copy goes to linked laptops without tapping Send clipboard. Android\'s Accessibility page turns it on.</string>
-    <string name="link_copies_restricted">Android says it\'s a restricted setting?</string>
-    <string name="link_copies_restricted_why">Open App info, tap ⋮, choose Allow restricted settings, then try again.</string>
     <string name="link_ask_copies">Accessibility, if you like</string>
     <string name="link_ask_copies_why">To send what you copy without tapping. Off until you turn it on in Settings.</string>
     <string name="link_clipboard_picture">Picture</string>

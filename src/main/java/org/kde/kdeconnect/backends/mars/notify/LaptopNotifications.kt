@@ -124,6 +124,7 @@ object LaptopNotifications {
             val ranking = rankings?.let { map -> Ranking().takeIf { map.getRanking(posted.key, it) } }
             NoteReader.read(listening, posted, ranking, update = false)
         }
+        sent.keys.retainAll(notes.map(Note::key).toSet())
         notes.forEach { note ->
             sent[note.key] = Sent(note.app, note.content)
             send(laptop, NotifyPackets.POSTED, NotifyPackets.posted(note.copy(silent = true)))

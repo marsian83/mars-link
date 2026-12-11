@@ -139,7 +139,7 @@ object ClipSync {
         if (!arrival.announce && !allowed(context, laptop)) return
         if (!arrival.announce && !ClipPackets.newer(arrival.timestamp, arrival.connect, changedAt)) return
         val copy = Copy.Words(arrival.text)
-        if (copy.key != known) {
+        if (arrival.announce || copy.key != known) {
             remember(context, copy)
             setHereAt = SystemClock.elapsedRealtime()
             main.post { runCatching { DeviceClip.setText(context, arrival.text) } }

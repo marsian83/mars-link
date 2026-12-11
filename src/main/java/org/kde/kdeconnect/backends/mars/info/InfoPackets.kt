@@ -63,10 +63,4 @@ object InfoPackets {
             })
         }
     }
-
-    fun message(snapshot: Snapshot, id: Long): String = buildJsonObject {
-        put("id", id)
-        put("type", INFO)
-        put("body", body(snapshot))
-    }.toString()
 }

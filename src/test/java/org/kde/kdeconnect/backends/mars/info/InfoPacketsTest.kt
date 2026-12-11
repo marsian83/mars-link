@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.kde.kdeconnect.backends.mars.packetText
 
 class InfoPacketsTest {
     private val snapshot = Snapshot(
@@ -53,7 +54,7 @@ class InfoPacketsTest {
 
     @Test
     fun wrapsTheBodyInAPacket() {
-        val message = Json.parseToJsonElement(InfoPackets.message(snapshot, 7L)).jsonObject
+        val message = Json.parseToJsonElement(packetText(InfoPackets.INFO, InfoPackets.body(snapshot), 7L)).jsonObject
         assertEquals("mars.device.info", message["type"]!!.jsonPrimitive.content)
         assertEquals("7", message["id"]!!.jsonPrimitive.content)
         assertEquals(InfoPackets.body(snapshot), message["body"])

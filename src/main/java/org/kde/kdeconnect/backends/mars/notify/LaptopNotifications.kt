@@ -15,54 +15,86 @@ import android.util.Log
 import kotlinx.serialization.json.JsonObject
 import org.kde.kdeconnect.NetworkPacket
 import org.kde.kdeconnect.backends.mars.Core
+import org.kde.kdeconnect.backends.mars.packetText
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 object LaptopNotifications {
     private const val TAG = "MarsLink/Notify"
     private const val REPLY_GONE = "The notification is no longer on the device"
     private const val REPLY_REFUSED = "The app didn't take the reply"
+    private const val MOST_SENT = 40
+    private const val SEND_AGAIN_SECONDS = 5L
+    private const val REST_AFTER_SECONDS = 30L
 
     private class Sent(val app: String, val content: Note)
 
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "mars-link notifications") }
+    private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "mars-link notifications") }
     private val laptops = LinkedHashSet<String>()
+    private val owed = HashSet<String>()
     private val sent = HashMap<String, Sent>()
     private var listener: NotificationsListener? = null
 
+    @Volatile
+    private var app: Context? = null
+
     fun start(context: Context) {
-        if (NotifyChoices.on(context)) NotificationsListener.rebind(context.applicationContext)
+        app = context.applicationContext
     }
 
-    fun laptopAnswered(laptop: String, incoming: Set<String>?) = worker.execute {
+    fun laptopAnswered(laptop: String, incoming: Set<String>?) = work {
         if (incoming?.contains(NotifyPackets.POSTED) != true) {
-            laptops.remove(laptop)
-            return@execute
+            leave(laptop)
+            return@work
         }
-        if (laptops.add(laptop)) sendActive(laptop)
+        if (!laptops.add(laptop)) return@work
+        val context = app ?: return@work
+        when {
+            !allowed(context) -> sendNone(laptop)
+            listener == null -> NotificationsListener.rebind(context)
+            else -> sendActive(laptop)
+        }
     }
 
-    fun linkEnded(laptop: String) = worker.execute { laptops.remove(laptop) }
+    fun linkReplaced(laptop: String) = work {
+        if (laptop in laptops) sendActive(laptop)
+    }
+
+    fun linkEnded(laptop: String) = work { leave(laptop) }
+
+    private fun leave(laptop: String) {
+        if (!laptops.remove(laptop) || laptops.isNotEmpty()) return
+        worker.schedule({ rest() }, REST_AFTER_SECONDS, TimeUnit.SECONDS)
+    }
+
+    private fun rest() {
+        if (laptops.isNotEmpty()) return
+        listener?.stop()
+        sent.clear()
+    }
+
+    private fun allowed(context: Context) = NotifyChoices.on(context) && NotificationsListener.granted(context)
 
     fun turnOn(context: Context, on: Boolean) {
         val app = context.applicationContext
         NotifyChoices.setOn(app, on)
-        if (on) {
-            NotificationsListener.rebind(app)
-            return
-        }
-        worker.execute {
-            listener?.stop()
-            sent.clear()
-            laptops.forEach { send(it, NotifyPackets.ACTIVE, NotifyPackets.active(emptyList())) }
+        work {
+            if (!on) {
+                listener?.stop()
+                sent.clear()
+                laptops.forEach(::sendNone)
+            } else if (laptops.isNotEmpty()) {
+                NotificationsListener.rebind(app)
+            }
         }
     }
 
     fun appTurned(context: Context, app: String, on: Boolean) {
         NotifyChoices.setAppOn(context.applicationContext, app, on)
-        worker.execute {
+        work {
             if (on) {
                 laptops.forEach(::sendActive)
-                return@execute
+                return@work
             }
             val gone = sent.filterValues { it.app == app }.keys
             gone.forEach { key ->
@@ -72,35 +104,41 @@ object LaptopNotifications {
         }
     }
 
-    fun listenerConnected(connected: NotificationsListener) = worker.execute {
+    fun listenerConnected(connected: NotificationsListener) = work {
+        if (laptops.isEmpty() || !NotifyChoices.on(connected)) {
+            connected.stop()
+            return@work
+        }
         listener = connected
         laptops.forEach(::sendActive)
     }
 
-    fun listenerGone(gone: NotificationsListener) = worker.execute {
+    fun listenerGone(gone: NotificationsListener) = work {
         if (listener === gone) listener = null
+        if (laptops.isEmpty()) return@work
+        if (allowed(gone)) NotificationsListener.rebind(gone.applicationContext) else laptops.forEach(::sendNone)
     }
 
-    fun posted(posted: StatusBarNotification, ranking: Ranking?) = worker.execute {
-        val context = listener ?: return@execute
+    fun posted(posted: StatusBarNotification, ranking: Ranking?) = work {
+        val context = listener?.takeIf { laptops.isNotEmpty() } ?: return@work
         val before = sent[posted.key]
         val note = NoteReader.read(context, posted, ranking, update = before != null)
         if (note == null) {
             if (sent.remove(posted.key) != null) tellAll(NotifyPackets.REMOVED, NotifyPackets.removed(posted.key))
-            return@execute
+            return@work
         }
-        if (before?.content == note.content) return@execute
+        if (before?.content == note.content) return@work
         sent[note.key] = Sent(note.app, note.content)
-        if (before != null && NoteReader.endsWithOwnMessage(posted.notification)) return@execute
+        if (before != null && NoteReader.endsWithOwnMessage(posted.notification)) return@work
         tellAll(NotifyPackets.POSTED, NotifyPackets.posted(note))
     }
 
-    fun removed(key: String) = worker.execute {
+    fun removed(key: String) = work {
         if (sent.remove(key) != null) tellAll(NotifyPackets.REMOVED, NotifyPackets.removed(key))
     }
 
-    fun onPacket(laptop: String, packet: NetworkPacket) = worker.execute {
-        if (laptop !in laptops) return@execute
+    fun onPacket(laptop: String, packet: NetworkPacket) = work {
+        if (laptop !in laptops) return@work
         when (packet.type) {
             NotifyPackets.ACTION -> press(packet.getString("key", ""), packet.getString("action", ""), packet.getString("label", ""))
             NotifyPackets.REPLY -> reply(
@@ -120,10 +158,13 @@ object LaptopNotifications {
         val listening = listener ?: return
         val active = runCatching { listening.activeNotifications.orEmpty() }.getOrElse { return }
         val rankings = runCatching { listening.currentRanking }.getOrNull()
-        val notes = active.mapNotNull { posted ->
+        val notes = active.sortedByDescending(StatusBarNotification::getPostTime).mapNotNull { posted ->
             val ranking = rankings?.let { map -> Ranking().takeIf { map.getRanking(posted.key, it) } }
-            NoteReader.read(listening, posted, ranking, update = false)
-        }
+            runCatching {
+                NoteReader.read(listening, posted, ranking, update = false)
+                    ?.takeUnless { NoteReader.endsWithOwnMessage(posted.notification) }
+            }.getOrNull()
+        }.take(MOST_SENT)
         sent.keys.retainAll(notes.map(Note::key).toSet())
         notes.forEach { note ->
             sent[note.key] = Sent(note.app, note.content)
@@ -131,6 +172,8 @@ object LaptopNotifications {
         }
         send(laptop, NotifyPackets.ACTIVE, NotifyPackets.active(notes.map(Note::key)))
     }
+
+    private fun sendNone(laptop: String) = send(laptop, NotifyPackets.ACTIVE, NotifyPackets.active(emptyList()))
 
     private fun press(key: String, actionId: String, label: String) {
         val action = action(key, actionId, label) ?: return
@@ -193,7 +236,23 @@ object LaptopNotifications {
     private fun tellAll(type: String, body: JsonObject) = laptops.forEach { send(it, type, body) }
 
     private fun send(laptop: String, type: String, body: JsonObject) {
-        runCatching { Core.ask("send", "device" to laptop, "message" to NotifyPackets.message(type, body, System.currentTimeMillis())) }
+        val message = packetText(type, body, System.currentTimeMillis())
+        val taken = runCatching { Core.ask("send", "device" to laptop, "message" to message) == true }
             .onFailure { Log.w(TAG, "couldn't send $type") }
+            .getOrDefault(false)
+        if (!taken) sendAgainLater(laptop)
+    }
+
+    private fun sendAgainLater(laptop: String) {
+        if (!owed.add(laptop)) return
+        val again = Runnable {
+            owed.remove(laptop)
+            if (laptop in laptops) sendActive(laptop)
+        }
+        worker.schedule(again, SEND_AGAIN_SECONDS, TimeUnit.SECONDS)
+    }
+
+    private fun work(step: () -> Unit) = worker.execute {
+        runCatching(step).onFailure { Log.w(TAG, "a notification step failed: ${it.javaClass.name}") }
     }
 }

@@ -46,6 +46,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
         Screen.watch(context)
         Face.watch(context)
         LaptopNotifications.start(context)
+        ClipSync.onAllowedChange(::tellCapabilities)
         ThreadHelper.runOnNewThread {
             refresh()
             Cable.reopen(context)
@@ -54,6 +55,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
 
     override fun onStop() {
         Core.stopListening(notices)
+        ClipSync.onAllowedChange(null)
         Screen.stopWatching()
         Face.stopWatching()
         beacons?.release()
@@ -78,6 +80,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
     private fun onNotice(notice: JSONObject) {
         when (notice.getString("kind")) {
             "devicesChanged" -> refresh()
+            "linkReplaced" -> LaptopNotifications.linkReplaced(notice.getString("device"))
             "message" -> links[notice.getString("device")]?.let { link ->
                 onPacket(link, NetworkPacket.unserialize(notice.getString("message")))
             }
@@ -139,16 +142,16 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
         )
     }
 
-    private fun tellCapabilities(laptop: Laptop) {
+    private fun tellCapabilities(laptop: String) {
         val packet = NetworkPacket(CAPABILITIES)
         packet[INCOMING] = PluginFactory.incomingCapabilities + FileTransfers.PACKETS + DisplayPackets.INCOMING +
             BluetoothHid.INCOMING + SoundPackets.INCOMING + CameraPackets.INCOMING + InfoPackets.INCOMING + Face.INCOMING + OpenLink.INCOMING +
-            NotifyPackets.INCOMING + ClipPackets.INCOMING + AppUpdates.LATEST
+            NotifyPackets.INCOMING + ClipPackets.accepted(ClipSync.allowed(context, laptop)) + AppUpdates.LATEST
         packet[OUTGOING] = PluginFactory.outgoingCapabilities + Screen.PACKET + FileTransfers.PACKETS +
             DisplayPackets.OUTGOING + BluetoothHid.OUTGOING + SoundPackets.OUTGOING + CameraPackets.OUTGOING + InfoPackets.OUTGOING + Face.OUTGOING +
             OpenLink.OUTGOING + ClipPackets.OUTGOING + NotifyPackets.OUTGOING + AppUpdates.CHECK
         packet[APP_VERSION] = AppUpdates.versionCode(context)
-        Core.tell(laptop.key, packet)
+        Core.tell(laptop, packet)
     }
 
     @Synchronized
@@ -177,7 +180,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             links[laptop.key] = opened
             Log.i(TAG, "${laptop.name} linked by ${laptop.via}")
             onConnectionReceived(opened)
-            tellCapabilities(laptop)
+            tellCapabilities(laptop.key)
             Cable.tellPlugged(laptop)
             Screen.tell(laptop)
             Face.tell(context, laptop)

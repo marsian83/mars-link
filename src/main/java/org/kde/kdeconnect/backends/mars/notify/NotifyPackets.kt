@@ -21,9 +21,10 @@ data class Note(
     val chat: Boolean,
     val silent: Boolean,
     val clearable: Boolean,
+    val posted: Long = 0,
 ) {
     val content: Note
-        get() = copy(silent = false)
+        get() = copy(silent = false, posted = 0)
 }
 
 object NotifyPackets {
@@ -53,6 +54,7 @@ object NotifyPackets {
         put("chat", note.chat)
         put("silent", note.silent)
         put("clearable", note.clearable)
+        put("posted", note.posted)
     }
 
     fun removed(key: String): JsonObject = buildJsonObject { put("key", key) }
@@ -70,12 +72,6 @@ object NotifyPackets {
         put("key", key)
         error?.let { put("error", it) }
     }
-
-    fun message(type: String, body: JsonObject, now: Long): String = buildJsonObject {
-        put("id", now)
-        put("type", type)
-        put("body", body)
-    }.toString()
 
     private fun action(action: NoteAction): JsonObject = buildJsonObject {
         put("id", action.id)

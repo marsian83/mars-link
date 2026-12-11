@@ -8,16 +8,11 @@ import androidx.core.app.NotificationManagerCompat
 
 class NotificationsListener : NotificationListenerService() {
     override fun onListenerConnected() {
-        if (!NotifyChoices.on(this)) {
-            runCatching { requestUnbind() }
-            return
-        }
         LaptopNotifications.listenerConnected(this)
     }
 
     override fun onListenerDisconnected() {
         LaptopNotifications.listenerGone(this)
-        if (NotifyChoices.on(this)) rebind(this)
     }
 
     override fun onNotificationPosted(posted: StatusBarNotification, rankings: RankingMap) {
@@ -30,7 +25,6 @@ class NotificationsListener : NotificationListenerService() {
     }
 
     fun stop() {
-        LaptopNotifications.listenerGone(this)
         runCatching { requestUnbind() }
     }
 

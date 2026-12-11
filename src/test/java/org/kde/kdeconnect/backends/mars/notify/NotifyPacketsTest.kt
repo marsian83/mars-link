@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
+import org.kde.kdeconnect.backends.mars.packetText
 
 class NotifyPacketsTest {
     private val note = Note(
@@ -35,14 +36,14 @@ class NotifyPacketsTest {
 
     @Test
     fun theMessageIsAWholePacket() {
-        val packet = Json.parseToJsonElement(NotifyPackets.message(NotifyPackets.REMOVED, NotifyPackets.removed(note.key), 1)).jsonObject
+        val packet = Json.parseToJsonElement(packetText(NotifyPackets.REMOVED, NotifyPackets.removed(note.key), 1)).jsonObject
         assertEquals("mars.notification.removed", packet["type"]!!.jsonPrimitive.content)
         assertEquals(note.key, packet["body"]!!.jsonObject["key"]!!.jsonPrimitive.content)
     }
 
     @Test
     fun silenceIsNotContent() {
-        assertEquals(note.content, note.copy(silent = true).content)
+        assertEquals(note.content, note.copy(silent = true, posted = 5).content)
         assertNotEquals(note.content, note.copy(text = "Running late").content)
     }
 

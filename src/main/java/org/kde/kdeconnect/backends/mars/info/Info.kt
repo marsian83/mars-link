@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import org.kde.kdeconnect.NetworkPacket
 import org.kde.kdeconnect.backends.mars.Core
+import org.kde.kdeconnect.backends.mars.packetText
 import org.kde.kdeconnect.backends.mars.Laptop
 import java.util.concurrent.Executors
 
@@ -90,7 +91,7 @@ object Info {
     private fun send(key: String) {
         val battery = battery ?: return
         val snapshot = Snapshot(battery, storage, Build.MODEL, Build.VERSION.RELEASE, null)
-        runCatching { Core.ask("send", "device" to key, "message" to InfoPackets.message(snapshot, System.currentTimeMillis())) }
+        runCatching { Core.ask("send", "device" to key, "message" to packetText(InfoPackets.INFO, InfoPackets.body(snapshot), System.currentTimeMillis())) }
             .onFailure { Log.w(TAG, "couldn't send the device info", it) }
     }
 }

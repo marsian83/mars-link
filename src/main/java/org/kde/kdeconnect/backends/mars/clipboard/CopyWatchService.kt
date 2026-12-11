@@ -19,7 +19,6 @@ import org.kde.kdeconnect.BackgroundService
 class CopyWatchService : AccessibilityService() {
     private lateinit var signals: CopySignals
     private var signalsLocales: LocaleList? = null
-    private var selection: Selection? = null
     private var lastCopyAt = 0L
     private val echo = CopyEcho()
     private var peeking: View? = null
@@ -45,17 +44,8 @@ class CopyWatchService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (!ClipSync.wanted) {
-            selection = null
-            return
-        }
+        if (!ClipSync.wanted || ClipSync.justSetHere()) return
         val now = SystemClock.elapsedRealtime()
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
-            val text = event.text.firstOrNull()
-            selection = CopySignals.select(selection, text, event.fromIndex, event.toIndex, event.packageName?.toString(), event.isPassword, now)
-            return
-        }
-        if (ClipSync.justSetHere()) return
         val seen = seen(event) ?: return
         if (!signals.isCopy(seen) || echo.swallows(seen, now)) return
         if (now - lastCopyAt < SAME_COPY_MS) {
@@ -65,7 +55,8 @@ class CopyWatchService : AccessibilityService() {
         lastCopyAt = now
         echo.copySeen(seen)
         Log.d(TAG, "a copy, seen as ${seen.happened}")
-        decide(seen, settled = false)
+        echo.handled(now)
+        peek()
     }
 
     override fun onInterrupt() = Unit
@@ -75,35 +66,13 @@ class CopyWatchService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun decide(seen: Seen, settled: Boolean) {
-        if (!ClipSync.wanted) return
-        val now = SystemClock.elapsedRealtime()
-        val selected = CopySignals.copiedSelection(selection, now, seen)
-        if (selected != null) {
-            selection = null
-            echo.handled(now)
-            ClipSync.copiedHere(this, Clip.Text(selected))
-            return
-        }
-        if (!settled && CopySignals.mayCollapse(selection, seen)) {
-            main.postDelayed({ decide(seen, settled = true) }, COLLAPSE_WAIT_MS)
-            return
-        }
-        selection = null
-        echo.handled(now)
-        peek()
-    }
-
     private fun listenWhileWanted() {
         val info = serviceInfo ?: return
         val types = if (ClipSync.wanted) COPY_EVENTS else NO_EVENTS
         if (info.eventTypes == types) return
         info.eventTypes = types
         serviceInfo = info
-        if (types == NO_EVENTS) {
-            selection = null
-            unpeek()
-        }
+        if (types == NO_EVENTS) unpeek()
     }
 
     private fun stopWatching() {
@@ -181,11 +150,9 @@ class CopyWatchService : AccessibilityService() {
     private companion object {
         const val TAG = "MarsLink/CopyWatch"
         const val SAME_COPY_MS = 600L
-        const val COLLAPSE_WAIT_MS = 300L
         const val PEEK_MS = 500L
         const val NO_EVENTS = 0
         const val COPY_EVENTS = AccessibilityEvent.TYPE_VIEW_CLICKED or
-            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED or
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
         const val FRAMEWORK = "android"

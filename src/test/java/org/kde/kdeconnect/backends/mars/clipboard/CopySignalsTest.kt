@@ -1,8 +1,6 @@
 package org.kde.kdeconnect.backends.mars.clipboard
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,52 +32,6 @@ class CopySignalsTest {
         assertTrue(signals.isCopy(Seen(Happened.Announced, CopySignals.SYSTEM_UI, "android.widget.Toast", listOf("Copied."))))
         assertFalse(signals.isCopy(Seen(Happened.Announced, "org.notes", "android.widget.Toast", listOf("Copied."))))
         assertFalse(signals.isCopy(Seen(Happened.Announced, CopySignals.SYSTEM_UI, "android.widget.Toast", listOf("Copied 3 files"))))
-    }
-
-    @Test
-    fun aCopyFromAWebPageSelectionIsSeenByTheSystemToastAndReadBriefly() {
-        val chrome = "com.android.chrome"
-        val made = CopySignals.select(null, null, -1, -1, chrome, password = false, now = 1_410L)
-        assertNull(made)
-        val toolbar = Seen(
-            Happened.WindowShown,
-            chrome,
-            "android.widget.FrameLayout",
-            listOf("More options", "Copy", "Select all", "Web search", "Share", "Ask Gemini", "Translate"),
-        )
-        assertFalse(signals.isCopy(toolbar))
-        val collapsed = CopySignals.select(made, null, -1, -1, chrome, password = false, now = 8_645L)
-        val toast = Seen(Happened.Announced, CopySignals.SYSTEM_UI, "android.widget.Toast", listOf("Copied."))
-        assertTrue(signals.isCopy(toast))
-        assertNull(CopySignals.copiedSelection(collapsed, 8_660L, toast))
-        assertFalse(CopySignals.mayCollapse(collapsed, toast))
-    }
-
-    @Test
-    fun aSelectionIsUsedOnlyRightAfterItCollapses() {
-        val selected = CopySignals.select(null, "say hello there", 4, 9, "org.notes", password = false, now = 1_000L)
-        val click = Seen(Happened.Clicked, "org.notes", null, listOf("Copy"))
-        assertNull(CopySignals.copiedSelection(selected, 1_100L, click))
-        assertTrue(CopySignals.mayCollapse(selected, click))
-        assertFalse(CopySignals.mayCollapse(selected, click.copy(app = "org.other")))
-        val collapsed = CopySignals.select(selected, "say hello there", 9, 9, "org.notes", password = false, now = 1_200L)
-        assertEquals("hello", CopySignals.copiedSelection(collapsed, 1_300L, click))
-        assertFalse(CopySignals.mayCollapse(collapsed, click))
-        assertNull(CopySignals.copiedSelection(collapsed, 1_200L + CopySignals.JUST_COLLAPSED_MS + 1, click))
-        assertNull(CopySignals.copiedSelection(collapsed, 1_300L, click.copy(app = "org.other")))
-    }
-
-    @Test
-    fun aPasswordFieldIsNeverKept() {
-        val selected = CopySignals.select(null, "hunter2", 0, 7, "org.bank", password = false, now = 1_000L)
-        assertNull(CopySignals.select(selected, "•••••••", 0, 7, "org.bank", password = true, now = 1_100L))
-    }
-
-    @Test
-    fun aLiveSelectionIsNeverTrusted() {
-        val selected = CopySignals.select(null, "old words", 0, 3, "org.notes", password = false, now = 0L)
-        val overlay = Seen(Happened.WindowShown, CopySignals.SYSTEM_UI, "ClipboardOverlay", emptyList())
-        assertNull(CopySignals.copiedSelection(selected, 10L, overlay))
     }
 
     @Test

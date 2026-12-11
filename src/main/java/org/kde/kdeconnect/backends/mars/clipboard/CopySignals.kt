@@ -9,10 +9,6 @@ data class Seen(
     val words: List<String>,
 )
 
-data class Selection(val text: CharSequence, val start: Int, val end: Int, val app: String?, val collapsedAt: Long? = null) {
-    fun selected(): String = text.subSequence(start, end).toString()
-}
-
 class CopySignals(
     copyWords: Collection<String>,
     copiedPhrases: Collection<String>,
@@ -45,30 +41,8 @@ class CopySignals(
         const val SYSTEM_UI = "com.android.systemui"
         private const val CLIPBOARD = "clipboard"
         private const val TOAST = "Toast"
-        const val JUST_COLLAPSED_MS = 2_000L
 
         fun normal(words: String): String = words.trim().trimEnd('.', '!', '…').lowercase()
-
-        fun select(before: Selection?, text: CharSequence?, from: Int, to: Int, app: String?, password: Boolean, now: Long): Selection? {
-            if (password) return null
-            val start = minOf(from, to)
-            val end = maxOf(from, to)
-            if (text != null && start >= 0 && end <= text.length && start < end) return Selection(text, start, end, app)
-            if (before != null && before.app == app && before.collapsedAt == null) return before.copy(collapsedAt = now)
-            return before
-        }
-
-        fun copiedSelection(selection: Selection?, now: Long, signal: Seen): String? {
-            val chosen = selection ?: return null
-            if (signal.happened == Happened.Clicked && signal.app != chosen.app) return null
-            val collapsed = chosen.collapsedAt ?: return null
-            return if (now - collapsed <= JUST_COLLAPSED_MS) chosen.selected() else null
-        }
-
-        fun mayCollapse(selection: Selection?, signal: Seen): Boolean {
-            val chosen = selection ?: return false
-            return chosen.collapsedAt == null && (signal.happened != Happened.Clicked || signal.app == chosen.app)
-        }
     }
 }
 

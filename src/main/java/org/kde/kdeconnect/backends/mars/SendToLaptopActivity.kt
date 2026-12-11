@@ -128,7 +128,7 @@ class SendToLaptopActivity : Activity() {
     @WorkerThread
     private fun sendText(laptop: String, text: String) {
         if (ClipSync.speaks(laptop)) {
-            report(laptop, R.string.mars_text_copied_to) { Core.tell(laptop, ClipPackets.copy(text)) }
+            report(laptop, R.string.mars_text_copied_to) { Core.tell(laptop, ClipPackets.copy(text, System.currentTimeMillis())) }
             return
         }
         val linked = runCatching { Core.laptops() }.getOrDefault(emptyList()).any { it.key == laptop && it.linked }

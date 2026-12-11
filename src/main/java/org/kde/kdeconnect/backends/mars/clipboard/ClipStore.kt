@@ -2,7 +2,9 @@ package org.kde.kdeconnect.backends.mars.clipboard
 
 import android.content.Context
 import android.net.Uri
+import android.webkit.MimeTypeMap
 import androidx.annotation.WorkerThread
+import org.kde.kdeconnect.backends.mars.hex
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
@@ -23,11 +25,11 @@ object ClipStore {
     private const val BUFFER = 64 * 1024
     private const val PICTURE_KEY = "picture:"
 
-    fun hash(bytes: ByteArray): String = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
+    fun hash(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).asList().hex()
 
     fun newFile(context: Context, mime: String): File {
         val folder = File(context.cacheDir, FOLDER).apply { mkdirs() }
-        val extension = mime.substringAfter('/').filter(Char::isLetterOrDigit).ifEmpty { "bin" }
+        val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin"
         return File(folder, "${System.currentTimeMillis()}-${System.nanoTime()}.$extension")
     }
 
@@ -66,7 +68,7 @@ object ClipStore {
                 output.write(buffer, 0, read)
             }
         }
-        return if (total == 0L) null else PICTURE_KEY + hex(digest.digest())
+        return if (total == 0L) null else PICTURE_KEY + digest.digest().asList().hex()
     }
 
     private fun keyOf(input: InputStream): String {
@@ -77,13 +79,11 @@ object ClipStore {
             if (read < 0) break
             digest.update(buffer, 0, read)
         }
-        return PICTURE_KEY + hex(digest.digest())
+        return PICTURE_KEY + digest.digest().asList().hex()
     }
 
     private fun prune(context: Context) {
         val files = File(context.cacheDir, FOLDER).listFiles() ?: return
         files.sortedByDescending(File::lastModified).drop(KEPT).forEach(File::delete)
     }
-
-    private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 }

@@ -36,6 +36,9 @@ object ClipSync {
     private var latest: Copy? = null
 
     @Volatile
+    private var seenAt = 0L
+
+    @Volatile
     private var setHereAt = 0L
 
     @Volatile
@@ -44,6 +47,13 @@ object ClipSync {
 
     @Volatile
     private var wantedChanged: (() -> Unit)? = null
+
+    @Volatile
+    private var allowedChanged: ((String) -> Unit)? = null
+
+    fun onAllowedChange(listener: ((String) -> Unit)?) {
+        allowedChanged = listener
+    }
 
     fun onWantedChange(listener: (() -> Unit)?) {
         wantedChanged = listener
@@ -57,6 +67,10 @@ object ClipSync {
         begin(context)
         prefs(context).edit { putBoolean(OFF + laptop, !allowed) }
         reconsider()
+        worker.execute {
+            runCatching { allowedChanged?.invoke(laptop) }
+            if (allowed && laptop in able) linked(laptop)
+        }
     }
 
     fun speaks(laptop: String): Boolean = laptop in able
@@ -83,7 +97,10 @@ object ClipSync {
         begin(context)
         val app = context.applicationContext
         val arrival = ClipPackets.read(packet) ?: return
-        worker.execute { textArrived(app, laptop, laptopName, arrival) }
+        val offeredAt = System.currentTimeMillis()
+        worker.execute {
+            if (arrival.sentByHand) sentByHand(app, laptopName, arrival.text) else textArrived(app, laptop, arrival, offeredAt)
+        }
     }
 
     fun copiedHere(context: Context, clip: Clip) {
@@ -95,7 +112,7 @@ object ClipSync {
                 drop(copy)
                 return@execute
             }
-            remember(app, copy)
+            copiedNow(app, copy)
             able.filter { allowed(app, it) }.forEach { send(it, copy, changedAt, connect = false) }
         }
     }
@@ -109,46 +126,55 @@ object ClipSync {
             Callable {
                 val read = copyOf(app, clip) ?: return@Callable false
                 val same = latest?.takeIf { it.key == read.key && (it !is Copy.Picture || it.file.isFile) }
-                val copy = same?.also { drop(read) } ?: read.also { remember(app, it) }
+                val copy = same?.also { drop(read) } ?: read.also { copiedNow(app, it) }
                 send(laptop, copy, changedAt, connect = false)
             }
         ).get()
     }
 
-    fun wantsPicture(context: Context, laptop: String, mark: PictureMark): Boolean {
+    fun wantsPicture(context: Context, laptop: String, mark: PictureMark, offeredAt: Long): Boolean {
         begin(context)
-        return allowed(context, laptop) && ClipPackets.newer(mark.timestamp, mark.connect, changedAt)
+        return allowed(context, laptop) && takes(mark.timestamp, mark.connect, offeredAt)
     }
 
-    fun pictureArrived(context: Context, laptop: String, file: File, mime: String, mark: PictureMark) {
+    fun pictureArrived(context: Context, laptop: String, file: File, mime: String, mark: PictureMark, offeredAt: Long) {
         val app = context.applicationContext
         worker.execute {
             val copy = ClipStore.picture(app, file, mime)
-            if (copy == null || !ClipPackets.newer(mark.timestamp, mark.connect, changedAt) || copy.key == known) {
+            if (copy == null || !takes(mark.timestamp, mark.connect, offeredAt)) {
                 file.delete()
                 return@execute
             }
-            remember(app, copy)
-            setHereAt = SystemClock.elapsedRealtime()
-            main.post { runCatching { DeviceClip.setPicture(app, file) }.onFailure { Log.w(TAG, "setting a picture failed: ${it.javaClass.name}") } }
+            val alreadyHere = mark.connect && copy.key == known
+            remember(app, copy, ClipPackets.copiedAt(mark.timestamp, offeredAt), offeredAt)
+            if (alreadyHere) return@execute
+            setHere { DeviceClip.setPicture(app, file) }
             Log.i(TAG, "a picture from $laptop is on the clipboard")
         }
     }
 
-    private fun textArrived(context: Context, laptop: String, laptopName: String, arrival: TextArrival) {
-        if (!arrival.announce && !allowed(context, laptop)) return
-        if (!arrival.announce && !ClipPackets.newer(arrival.timestamp, arrival.connect, changedAt)) return
+    private fun textArrived(context: Context, laptop: String, arrival: TextArrival, offeredAt: Long) {
+        if (!allowed(context, laptop) || !takes(arrival.timestamp, arrival.connect, offeredAt)) return
         val copy = Copy.Words(arrival.text)
-        if (arrival.announce || copy.key != known) {
-            remember(context, copy)
-            setHereAt = SystemClock.elapsedRealtime()
-            main.post { runCatching { DeviceClip.setText(context, arrival.text) } }
-        }
-        if (arrival.announce) {
-            val words = context.getString(R.string.mars_copied_from, laptopName)
-            main.post { Toast.makeText(context, words, Toast.LENGTH_SHORT).show() }
-        }
+        val alreadyHere = arrival.connect && copy.key == known
+        remember(context, copy, ClipPackets.copiedAt(arrival.timestamp, offeredAt), offeredAt)
+        if (!alreadyHere) setHere { DeviceClip.setText(context, arrival.text) }
     }
+
+    private fun sentByHand(context: Context, laptopName: String, text: String) {
+        copiedNow(context, Copy.Words(text))
+        setHere { DeviceClip.setText(context, text) }
+        val words = context.getString(R.string.mars_copied_from, laptopName)
+        main.post { Toast.makeText(context, words, Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun setHere(set: () -> Unit) {
+        setHereAt = SystemClock.elapsedRealtime()
+        main.post { runCatching(set).onFailure { Log.w(TAG, "setting the clipboard failed: ${it.javaClass.name}") } }
+    }
+
+    private fun takes(timestamp: Long, connect: Boolean, offeredAt: Long): Boolean =
+        seenAt <= offeredAt && ClipPackets.newer(timestamp, connect, changedAt)
 
     private fun linked(laptop: String) {
         val context = app ?: return
@@ -176,13 +202,19 @@ object ClipSync {
         main.post { wantedChanged?.invoke() }
     }
 
-    private fun remember(context: Context, copy: Copy) {
+    private fun copiedNow(context: Context, copy: Copy) {
+        val now = System.currentTimeMillis()
+        remember(context, copy, changed = now, seen = now)
+    }
+
+    private fun remember(context: Context, copy: Copy, changed: Long, seen: Long) {
         known = copy.key
-        changedAt = System.currentTimeMillis()
+        changedAt = changed
+        seenAt = seen
         latest = copy
         prefs(context).edit {
             putString(KNOWN, copy.key)
-            putLong(CHANGED_AT, changedAt)
+            putLong(CHANGED_AT, changed)
         }
     }
 
@@ -197,9 +229,10 @@ object ClipSync {
     }
 
     private fun send(laptop: String, copy: Copy, timestamp: Long, connect: Boolean): Boolean = runCatching {
+        ClipPictures.stopSending(laptop)
         when (copy) {
             is Copy.Words -> {
-                val packet = if (connect) ClipPackets.connect(copy.text, timestamp) else ClipPackets.copy(copy.text)
+                val packet = if (connect) ClipPackets.connect(copy.text, timestamp) else ClipPackets.copy(copy.text, timestamp)
                 Core.tell(laptop, packet)
             }
             is Copy.Picture -> ClipPictures.send(laptop, copy, PictureMark(timestamp, connect))

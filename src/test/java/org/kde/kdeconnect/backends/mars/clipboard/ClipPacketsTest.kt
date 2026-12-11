@@ -10,23 +10,26 @@ import org.kde.kdeconnect.NetworkPacket
 class ClipPacketsTest {
     @Test
     fun aCopyReadsBack() {
-        assertEquals(TextArrival("hello", 0L, connect = false, announce = false), ClipPackets.read(ClipPackets.copy("hello")))
-        assertEquals(TextArrival("hi", 42L, connect = true, announce = false), ClipPackets.read(ClipPackets.connect("hi", 42L)))
+        assertEquals(TextArrival("hello", 41L, connect = false, sentByHand = false), ClipPackets.read(ClipPackets.copy("hello", 41L)))
+        assertEquals(TextArrival("hi", 42L, connect = true, sentByHand = false), ClipPackets.read(ClipPackets.connect("hi", 42L)))
     }
 
     @Test
-    fun anAnnouncedCopySaysSo() {
-        val packet = NetworkPacket(ClipPackets.COPY).apply {
-            this["text"] = "from the laptop"
-            this["announce"] = true
-        }
-        assertTrue(ClipPackets.read(packet)!!.announce)
+    fun textSentByHandSaysSo() {
+        val packet = NetworkPacket(ClipPackets.SENT_TEXT).apply { this["text"] = "from the laptop" }
+        assertTrue(ClipPackets.read(packet)!!.sentByHand)
+    }
+
+    @Test
+    fun withCopiesOffOnlyTextSentByHandIsTaken() {
+        assertEquals(ClipPackets.INCOMING, ClipPackets.accepted(copies = true))
+        assertEquals(setOf(ClipPackets.SENT_TEXT), ClipPackets.accepted(copies = false))
     }
 
     @Test
     fun emptyHugeAndOldStyleCopiesAreDropped() {
-        assertNull(ClipPackets.read(ClipPackets.copy("")))
-        assertNull(ClipPackets.read(ClipPackets.copy("a".repeat(ClipPackets.LONGEST_TEXT + 1))))
+        assertNull(ClipPackets.read(ClipPackets.copy("", 1L)))
+        assertNull(ClipPackets.read(ClipPackets.copy("a".repeat(ClipPackets.LONGEST_TEXT + 1), 1L)))
         assertNull(ClipPackets.read(NetworkPacket(ClipPackets.COPY).apply { this["content"] = "old" }))
     }
 

@@ -15,20 +15,23 @@ object ClipPictures {
     private const val TAG = "MarsLink/ClipPictures"
     private const val CLIPBOARD = "clipboard"
 
-    private class Arriving(val laptop: String, val file: File, val mime: String, val mark: PictureMark)
+    private class Arriving(val laptop: String, val file: File, val mime: String, val mark: PictureMark, val offeredAt: Long)
 
     private val ours = ConcurrentHashMap.newKeySet<Long>()
     private val arriving = ConcurrentHashMap<Long, Arriving>()
+    private val sending = ConcurrentHashMap<String, Long>()
     private val registering = Any()
 
     fun took(context: Context, notice: JSONObject): Boolean {
         val transfer = notice.optLong("transfer", 0)
+        if (transfer == 0L) return false
         val kind = notice.optString("kind")
         if (kind == "fileOffer") {
             val mark = notice.optJSONObject(CLIPBOARD) ?: return false
-            if (transfer != 0L) ours.add(transfer)
+            ours.add(transfer)
+            val offeredAt = System.currentTimeMillis()
             val app = context.applicationContext
-            ThreadHelper.runOnNewThread { receive(app, notice, ClipPackets.readPictureMark(mark)) }
+            ThreadHelper.runOnNewThread { receive(app, notice, ClipPackets.readPictureMark(mark), offeredAt) }
             return true
         }
         if (!synchronized(registering) { transfer in ours }) return false
@@ -53,23 +56,32 @@ object ClipPictures {
                 "files" to JSONArray().put(offered),
                 CLIPBOARD to ClipPackets.pictureMark(mark),
             )
-            (transfer as? Number)?.toLong()?.let(ours::add)
+            (transfer as? Number)?.toLong()?.let {
+                ours.add(it)
+                sending[laptop] = it
+            }
             transfer is Number
         }
     }
 
     @WorkerThread
-    private fun receive(context: Context, notice: JSONObject, mark: PictureMark) {
+    fun stopSending(laptop: String) {
+        val transfer = sending.remove(laptop) ?: return
+        runCatching { Core.ask("cancelTransfer", "transfer" to transfer) }
+    }
+
+    @WorkerThread
+    private fun receive(context: Context, notice: JSONObject, mark: PictureMark, offeredAt: Long) {
         val transfer = notice.optLong("transfer", 0)
         val laptop = notice.optString("device")
         val files = notice.optJSONArray("files")
         val offered = files?.takeIf { it.length() == 1 }?.optJSONObject(0)
         val size = offered?.optLong("size", -1) ?: -1
         val mime = offered?.optString("mime").orEmpty()
-        val takes = transfer != 0L && size in 1..ClipPackets.LARGEST_PICTURE &&
-            mime.startsWith(ClipPackets.IMAGE_PREFIX) && ClipSync.wantsPicture(context, laptop, mark)
+        val takes = size in 1..ClipPackets.LARGEST_PICTURE &&
+            mime.startsWith(ClipPackets.IMAGE_PREFIX) && ClipSync.wantsPicture(context, laptop, mark, offeredAt)
         if (!takes) {
-            if (transfer != 0L) runCatching { Core.ask("refuseFiles", "transfer" to transfer) }
+            runCatching { Core.ask("refuseFiles", "transfer" to transfer) }
             return
         }
         val file = ClipStore.newFile(context, mime)
@@ -83,7 +95,7 @@ object ClipPictures {
             runCatching { Core.ask("refuseFiles", "transfer" to transfer) }
             return
         }
-        arriving[transfer] = Arriving(laptop, file, mime, mark)
+        arriving[transfer] = Arriving(laptop, file, mime, mark, offeredAt)
         val accepted = runCatching {
             Core.handOver(listOf(fd), "acceptFiles", "transfer" to transfer, "fds" to JSONArray().put(fd)) == true
         }.getOrDefault(false)
@@ -95,9 +107,10 @@ object ClipPictures {
 
     private fun ended(context: Context, transfer: Long, notice: JSONObject) {
         ours.remove(transfer)
+        sending.values.remove(transfer)
         val came = arriving.remove(transfer) ?: return
         if (notice.optString("outcome") == "done") {
-            ClipSync.pictureArrived(context, came.laptop, came.file, came.mime, came.mark)
+            ClipSync.pictureArrived(context, came.laptop, came.file, came.mime, came.mark, came.offeredAt)
         } else {
             came.file.delete()
         }

@@ -3,14 +3,15 @@ package org.kde.kdeconnect.backends.mars.clipboard
 import org.json.JSONObject
 import org.kde.kdeconnect.NetworkPacket
 
-data class TextArrival(val text: String, val timestamp: Long, val connect: Boolean, val announce: Boolean)
+data class TextArrival(val text: String, val timestamp: Long, val connect: Boolean, val sentByHand: Boolean)
 
 data class PictureMark(val timestamp: Long, val connect: Boolean)
 
 object ClipPackets {
     const val COPY = "mars.clipboard"
     const val CONNECT = "mars.clipboard.connect"
-    val INCOMING = setOf(COPY, CONNECT)
+    const val SENT_TEXT = "mars.text"
+    val INCOMING = setOf(COPY, CONNECT, SENT_TEXT)
     val OUTGOING = setOf(COPY, CONNECT)
 
     const val LONGEST_TEXT = 1 shl 20
@@ -21,10 +22,14 @@ object ClipPackets {
     private const val TEXT = "text"
     private const val TIMESTAMP = "timestamp"
     private const val CONNECT_FIELD = "connect"
-    private const val ANNOUNCE = "announce"
     private const val MOST_BYTES_PER_CHAR = 3
 
-    fun copy(text: String) = NetworkPacket(COPY).apply { this[TEXT] = text }
+    fun accepted(copies: Boolean): Set<String> = if (copies) INCOMING else setOf(SENT_TEXT)
+
+    fun copy(text: String, timestamp: Long) = NetworkPacket(COPY).apply {
+        this[TEXT] = text
+        this[TIMESTAMP] = timestamp
+    }
 
     fun connect(text: String, timestamp: Long) = NetworkPacket(CONNECT).apply {
         this[TEXT] = text
@@ -37,7 +42,7 @@ object ClipPackets {
             text = text,
             timestamp = packet.getLong(TIMESTAMP, UNKNOWN_TIME),
             connect = packet.type == CONNECT,
-            announce = packet.getBoolean(ANNOUNCE, false),
+            sentByHand = packet.type == SENT_TEXT,
         )
     }
 
@@ -51,6 +56,8 @@ object ClipPackets {
 
     fun fits(text: String): Boolean =
         text.length <= LONGEST_TEXT / MOST_BYTES_PER_CHAR || text.toByteArray(Charsets.UTF_8).size <= LONGEST_TEXT
+
+    fun copiedAt(timestamp: Long, offeredAt: Long): Long = if (timestamp == UNKNOWN_TIME) offeredAt else timestamp
 
     fun newer(timestamp: Long, connect: Boolean, changedAt: Long): Boolean =
         !connect || (timestamp != UNKNOWN_TIME && timestamp > changedAt)

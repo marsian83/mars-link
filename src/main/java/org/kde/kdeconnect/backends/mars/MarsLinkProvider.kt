@@ -161,6 +161,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             Log.i(TAG, "${laptop.name} linked by ${laptop.via}")
             onConnectionReceived(opened)
             tellCapabilities(laptop)
+            Cable.tellPlugged(laptop)
             Screen.tell(laptop)
             Face.tell(context, laptop)
             Sound.linkOpened(laptop)

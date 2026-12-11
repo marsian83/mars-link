@@ -8,6 +8,9 @@ import android.content.IntentFilter
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
@@ -26,14 +29,47 @@ object Cable {
     private const val OPEN_TRIES = 3
     private const val RETRY_AFTER_MS = 1_000L
 
-    private var wasPlugged = false
+    private const val RETRY_LONGEST_MS = 60_000L
+
+    private class Plug(val at: Long?)
+
+    @Volatile
+    private var plug: Plug? = null
+    private var inAccessoryMode = false
+    private var retryMs = RETRY_AFTER_MS
+    private val main = Handler(Looper.getMainLooper())
 
     private val plugs = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val plugged = intent.getBooleanExtra("configured", false) && !intent.getBooleanExtra("accessory", false)
-            if (plugged && !wasPlugged) ThreadHelper.runOnNewThread(::tellLaptopsPlugged)
-            wasPlugged = plugged
+            val configured = intent.getBooleanExtra("configured", false)
+            val accessory = intent.getBooleanExtra("accessory", false)
+            val plugged = configured && !accessory
+            val wasPlugged = plug != null
+            if (!plugged) plug = null
+            if (plugged && !wasPlugged) {
+                plug = Plug(if (isInitialStickyBroadcast) null else SystemClock.elapsedRealtime())
+                ThreadHelper.runOnNewThread(::tellLaptopsPlugged)
+            }
+            followAccessory(context.applicationContext, configured && accessory)
         }
+    }
+
+    private fun followAccessory(context: Context, present: Boolean) {
+        if (present == inAccessoryMode) return
+        inAccessoryMode = present
+        main.removeCallbacksAndMessages(null)
+        retryMs = RETRY_AFTER_MS
+        if (present) retryLater(context)
+    }
+
+    private fun retryLater(context: Context) {
+        main.postDelayed({
+            ThreadHelper.runOnNewThread {
+                if (runCatching { Core.laptops().none(Laptop::onCable) }.getOrDefault(true)) reopen(context)
+            }
+            retryMs = (retryMs * 2).coerceAtMost(RETRY_LONGEST_MS)
+            retryLater(context)
+        }, retryMs)
     }
 
     fun watchPlugs(context: Context) {
@@ -85,10 +121,15 @@ object Cable {
 
     @WorkerThread
     private fun tellLaptopsPlugged() {
-        val message = NetworkPacket(PLUGGED).serialize().trimEnd()
-        Core.laptops().filter(Laptop::linked).forEach { laptop ->
-            runCatching { Core.ask("send", "device" to laptop.key, "message" to message) }
-        }
+        runCatching { Core.laptops() }.getOrDefault(emptyList()).filter(Laptop::linked).forEach(::tellPlugged)
+    }
+
+    @WorkerThread
+    fun tellPlugged(laptop: Laptop) {
+        val plug = plug ?: return
+        val packet = NetworkPacket(PLUGGED)
+        if (plug.at == null) packet["earlier"] = true else packet["ago"] = SystemClock.elapsedRealtime() - plug.at
+        Core.tell(laptop.key, packet)
     }
 }
 

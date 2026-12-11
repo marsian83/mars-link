@@ -25,7 +25,10 @@ class NotificationsListener : NotificationListenerService() {
     }
 
     fun stop() {
-        runCatching { requestUnbind() }
+        runCatching {
+            requestRebind(component(this))
+            requestUnbind()
+        }
     }
 
     companion object {

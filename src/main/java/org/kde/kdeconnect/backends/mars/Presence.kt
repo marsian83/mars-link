@@ -15,6 +15,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
@@ -57,6 +58,7 @@ object Presence {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_ON -> ThreadHelper.runOnNewThread { screenOn() }
+                WifiManager.WIFI_STATE_CHANGED_ACTION -> ThreadHelper.runOnNewThread { wifiChanged() }
                 BluetoothAdapter.ACTION_STATE_CHANGED -> {
                     if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) != BluetoothAdapter.STATE_ON) return
                     ThreadHelper.runOnNewThread { restart("Bluetooth on") }
@@ -71,7 +73,7 @@ object Presence {
         wanted = laptops
         DirectGroup.follow(laptops)
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) return
-        val presences = if (Hotspot.on) emptySet() else laptops.filter(::lookedFor).map(Laptop::presence).toSet()
+        val presences = laptops.filter(::lookedFor).map(Laptop::presence).toSet()
         if (presences == watching) return
         val scanner = context.getSystemService<BluetoothManager>()?.adapter?.bluetoothLeScanner ?: return
         val sightings = sightings(context)
@@ -113,11 +115,6 @@ object Presence {
         retryMs = (retryMs * 2).coerceAtMost(RETRY_LONGEST_MS)
     }
 
-    fun joinFailed() = ThreadHelper.runOnNewThread {
-        synchronized(this) { lastJoinAt = 0L }
-        restart("join failed")
-    }
-
     @Synchronized
     fun lookNow() {
         retryMs = RETRY_FIRST_MS
@@ -128,7 +125,13 @@ object Presence {
         restart("look again")
     }
 
-    fun hotspotChanged() = restart(if (Hotspot.on) "hotspot on" else "hotspot off")
+    fun hotspotChanged() = wifiChanged()
+
+    @Synchronized
+    private fun wifiChanged() {
+        DirectGroup.wifiChanged()
+        app?.let { watch(it, wanted) }
+    }
 
     @Synchronized
     private fun screenOn() {
@@ -178,25 +181,26 @@ object Presence {
         val events = IntentFilter().apply {
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
         }
         ContextCompat.registerReceiver(applicationContext, power, events, ContextCompat.RECEIVER_EXPORTED)
     }
 
-    private fun lookedFor(laptop: Laptop) = !laptop.onNetwork && (laptop.group != null || !laptop.linked)
+    private fun lookedFor(laptop: Laptop) = !laptop.onNetwork && (!laptop.linked || (laptop.group != null && DirectGroup.reachable()))
 
     @Synchronized
     @WorkerThread
     fun seen(sightings: Map<String, BluetoothDevice>) {
         val now = SystemClock.elapsedRealtime()
         retryMs = RETRY_FIRST_MS
-        if (Hotspot.on || now - lastJoinAt < JOIN_AGAIN_AFTER_MS) return
+        if (now - lastJoinAt < JOIN_AGAIN_AFTER_MS) return
         val nearby = Core.laptops().firstOrNull { it.presence in sightings && lookedFor(it) } ?: return
         lastJoinAt = now
         if (now - lastSightingLogAt >= SIGHTING_LOG_MS) {
             lastSightingLogAt = now
             LinkLog.add("scan", "marker seen")
         }
-        nearby.group?.let(DirectGroup::join)
+        if (DirectGroup.reachable()) nearby.group?.let(DirectGroup::join)
         val context = app ?: return
         if (!nearby.linked) BluetoothChannel.link(context, nearby.key, nearby.presence, sightings[nearby.presence])
     }

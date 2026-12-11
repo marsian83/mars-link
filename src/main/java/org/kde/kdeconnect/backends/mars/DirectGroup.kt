@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pGroup
 import android.net.wifi.p2p.WifiP2pInfo
@@ -31,6 +32,7 @@ object DirectGroup {
     private val current = MutableStateFlow("")
     private val main = Handler(Looper.getMainLooper())
     private val rejoin = Rejoin()
+    private val joinBackoff = JoinBackoff()
     private val tick = Runnable { ThreadHelper.runOnNewThread(::evaluate) }
     private var target: Laptop? = null
     private var told: Map<String, String?> = emptyMap()
@@ -71,6 +73,11 @@ object DirectGroup {
         channel = runCatching { p2p?.initialize(appContext, Looper.getMainLooper(), lost) }.getOrNull()
     }
 
+    fun reachable(): Boolean =
+        !Hotspot.on && appContext.getSystemService<WifiManager>()?.isWifiEnabled == true
+
+    fun wifiChanged() = joinBackoff.reset()
+
     fun mayJoin(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
@@ -78,7 +85,7 @@ object DirectGroup {
     fun join(group: Group) {
         val manager = p2p ?: return
         val channel = channel ?: return
-        if (!mayJoin()) return
+        if (!mayJoin() || joinBackoff.waits(SystemClock.elapsedRealtime())) return
         val asked = runCatching {
             manager.requestGroupInfo(channel) { info ->
                 val name = info?.networkName.orEmpty()
@@ -105,6 +112,7 @@ object DirectGroup {
         val group = laptop.group ?: return
         if (laptop.linked || Hotspot.on) return
         synchronized(this) { rejoin.reset() }
+        joinBackoff.reset()
         LinkLog.add("p2p", "looking again: joining ${group.name}")
         leaveAndJoin(group)
     }
@@ -163,7 +171,7 @@ object DirectGroup {
 
             override fun onFailure(reason: Int) {
                 LinkLog.add("p2p", "joining ${group.name} failed ($why): ${reason(reason)}")
-                Presence.joinFailed()
+                joinBackoff.failed(SystemClock.elapsedRealtime())
             }
         })
     }
@@ -171,6 +179,7 @@ object DirectGroup {
     private fun changed(name: String, why: String) {
         val before = current.value
         current.value = name
+        if (name.isNotEmpty()) joinBackoff.reset()
         if (before == name) return
         val known = synchronized(this) { target?.group?.name }
         val shown = when {

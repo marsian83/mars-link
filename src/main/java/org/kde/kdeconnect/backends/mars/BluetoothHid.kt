@@ -57,6 +57,7 @@ object BluetoothHid : InputManager.InputDeviceListener {
     private const val DECLINED_PREFIX = "declined_"
     private const val HEX = 16
     private const val PRESENCE_RESERVE = 2
+    private const val GATE_SLACK_MS = 1_000L
 
     private class Peer(val key: String, val address: String, val alias: String, val token: ByteArray)
 
@@ -138,12 +139,20 @@ object BluetoothHid : InputManager.InputDeviceListener {
         adapter()?.bondedDevices?.firstOrNull { it.address.equals(peer.address, ignoreCase = true) }
 
     @WorkerThread
+    private fun bondIfStillWanted(peer: Peer) {
+        if (peers[peer.key] !== peer || bonded(peer) != null || declined(peer.key)) return
+        bond(peer)
+    }
+
+    @WorkerThread
     private fun bond(peer: Peer) {
         val presence = Core.laptops().firstOrNull { it.key == peer.key }?.presence ?: return
         val scanner = adapter()?.bluetoothLeScanner ?: return
         if (bonding != null) return
         if (!ScanGate.tryStart(reserve = PRESENCE_RESERVE)) {
-            LinkLog.add("bluetooth", "bond scan skipped: scan start limit")
+            val wait = ScanGate.waitBefore(PRESENCE_RESERVE) + GATE_SLACK_MS
+            LinkLog.add("bluetooth", "bond scan waits ${wait / 1000} s: scan start limit")
+            main.postDelayed({ ThreadHelper.runOnNewThread { bondIfStillWanted(peer) } }, wait)
             return
         }
         val asked = Bonding(peer.key)
@@ -383,6 +392,10 @@ object BluetoothHid : InputManager.InputDeviceListener {
                     discovered = false
                     writing = null
                     written = null
+                }
+                if (!auto && gatt.device.bondState == BluetoothDevice.BOND_NONE) {
+                    if (!runCatching { gatt.device.createBond() }.getOrDefault(false)) lost(gatt)
+                    return
                 }
                 if (!runCatching { gatt.discoverServices() }.getOrDefault(false)) lost(gatt)
                 return

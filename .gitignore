@@ -14,3 +14,5 @@ local.properties
 GPUCache/
 /release/
 /.kotlin/
+*.plan.md
+__pycache__/

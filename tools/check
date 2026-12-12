@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -u
+cd "$(dirname "$0")/.."
+sdk=${MARS_LINK_SDK:-$HOME/Android/Sdk}
+failed=()
+
+step() {
+  local name=$1
+  shift
+  echo "== $name"
+  "$@" || failed+=("$name")
+}
+
+step "context file sizes" tools/contextsize.sh
+step "no comments" python3 -I tools/nocomments.py
+step "tests and lint" env -u ANDROID_SDK_ROOT ANDROID_HOME="$sdk" ./gradlew --console=plain --quiet testDebugUnitTest lintDebug
+
+if ((${#failed[@]})); then
+  echo "FAILED: ${failed[*]}"
+  exit 1
+fi
+echo "all checks passed"

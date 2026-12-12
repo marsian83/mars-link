@@ -146,7 +146,7 @@ val link: LinkColors
     @Composable get() = LocalLinkColors.current
 
 @Composable
-fun Glyph(@DrawableRes icon: Int, tint: Color, size: Dp = 24.dp, modifier: Modifier = Modifier) {
+fun Glyph(@DrawableRes icon: Int, tint: Color, modifier: Modifier = Modifier, size: Dp = 24.dp) {
     Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = modifier.size(size))
 }
 
@@ -156,7 +156,7 @@ fun TonalCircle(@DrawableRes icon: Int, size: Dp, iconSize: Dp) {
         modifier = Modifier.size(size).clip(CircleShape).background(link.tonal),
         contentAlignment = Alignment.Center,
     ) {
-        Glyph(icon, link.onTonal, iconSize)
+        Glyph(icon, link.onTonal, size = iconSize)
     }
 }
 
@@ -195,7 +195,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         contentPadding = PaddingValues(horizontal = 24.dp),
     ) {
         if (icon != null) {
-            Glyph(icon, LocalContentColor.current, 20.dp)
+            Glyph(icon, LocalContentColor.current, size = 20.dp)
             Spacer(Modifier.width(10.dp))
         }
         Text(text, style = MaterialTheme.typography.labelLarge)

@@ -2,7 +2,6 @@ package com.marslinux.link.ui.link
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -37,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.marslinux.link.LinkApp
 import com.marslinux.link.backends.mars.AppUpdates
 import com.marslinux.link.backends.mars.Core
@@ -93,7 +93,7 @@ class LinkSettingsActivity : ComponentActivity() {
     }
 
     private fun allowUpdates() {
-        val request = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+        val request = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$packageName".toUri())
         runCatching { startActivity(request) }
     }
 

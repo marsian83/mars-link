@@ -8,16 +8,6 @@ SPDX-License-Identifier: GPL-3.0-only
 -->
 
 <resources>
-    <string name="pref_plugin_mpris">Multimedia controls</string>
-    <string name="pref_plugin_mpris_desc">Provides a remote control for your media player</string>
-    <string name="pref_plugin_ping">Ping</string>
-    <string name="pref_plugin_ping_desc">Send and receive pings</string>
-
-    <string name="error_not_reachable">Device not reachable</string>
-    <string name="error_timed_out">Timed out</string>
-    <string name="error_clocks_not_match">Device clocks are out of sync</string>
-    <string name="error_canceled_by_user">Canceled by user</string>
-    <string name="error_canceled_by_other_peer">Canceled by other peer</string>
     <string name="mpris_play">Play</string>
     <string name="mpris_pause">Pause</string>
     <string name="mpris_previous">Previous</string>
@@ -30,7 +20,6 @@ SPDX-License-Identifier: GPL-3.0-only
     <string name="notification_channel_filetransfer_upload">Outgoing file transfer</string>
     <string name="notification_channel_filetransfer_error">File transfer error</string>
 
-    <string name="runcommand_notreachable">Device is not reachable</string>
 
     <string name="mpris_keepwatching">Continue playing</string>
     <string name="mpris_keepwatching_key" translatable="false">mpris_keepwatching_enabled</string>
@@ -147,8 +136,14 @@ SPDX-License-Identifier: GPL-3.0-only
     <string name="mars_send_to">Send to %1$s</string>
     <string name="mars_send">Send</string>
     <string name="mars_change_laptop">Change</string>
-    <string name="mars_and_more">+ %1$d more</string>
-    <string name="mars_more_chars">+ %1$d more characters</string>
+    <plurals name="mars_and_more">
+        <item quantity="one">+ %1$d more</item>
+        <item quantity="other">+ %1$d more</item>
+    </plurals>
+    <plurals name="mars_more_chars">
+        <item quantity="one">+ %1$d more character</item>
+        <item quantity="other">+ %1$d more characters</item>
+    </plurals>
     <string name="mars_pick_laptop">Send to which laptop?</string>
     <string name="mars_nothing_to_send">Only files, links and text can be sent to the laptop</string>
     <string name="mars_link_opened_on">Opened on %1$s</string>

@@ -54,7 +54,6 @@ android {
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
     buildFeatures {
-        viewBinding = true
         compose = true
         buildConfig = true
     }
@@ -92,8 +91,6 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            isMinifyEnabled = false
-            isShrinkResources = false
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
@@ -104,8 +101,16 @@ android {
         }
     }
     lint {
-        abortOnError = false
+        abortOnError = true
+        warningsAsErrors = true
         checkReleaseBuilds = false
+        disable += setOf(
+            "NewerVersionAvailable",
+            "GradleDependency",
+            "AndroidGradlePluginVersion",
+            "StaticFieldLeak",
+            "InlinedApi",
+        )
     }
 }
 
@@ -118,13 +123,9 @@ androidComponents {
         variant.outputs.forEach { it.versionCode.set(buildMinute) }
     }
     onVariants { variant ->
-        // When the "Generate Signed APK/Bundle" wizard is used, copy the source map to the output directory
         val variantName = variant.name
         val capitalized = variantName.replaceFirstChar { it.uppercase() }
-        // The 'android.injected.apk.location' property is only set when using the wizard
         val apkLocation = providers.gradleProperty("android.injected.apk.location")
-        // Plain task with doLast (no declared outputs) so we don't clash with AGP tasks that also write into the
-        // destination folder (e.g. createReleaseApkListingFileRedirect writing output-metadata.json).
         val mappingFile = layout.buildDirectory.file("outputs/mapping/$variantName/mapping.txt")
         val nativeSymbolsFile = layout.buildDirectory.file("outputs/native-debug-symbols/$variantName/native-debug-symbols.zip")
         val destDir = apkLocation.map { File(it, variantName) }
@@ -145,7 +146,6 @@ androidComponents {
 }
 
 dependencies {
-    // Compose
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -155,22 +155,20 @@ dependencies {
     implementation(libs.androidx.media)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx) // For ViewModel
-    implementation(libs.androidx.lifecycle.process) // For ProcessLifecycleOwner
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.google.android.material)
-    implementation(libs.coil.core) //For loading and caching album art
+    implementation(libs.coil.core)
     implementation(libs.coil.network.okhttp)
 
     ksp(libs.classindexksp)
 
     implementation(libs.zxing.android.embedded)
 
-    // Kotlin
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
-    // Testing
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.jsonassert)

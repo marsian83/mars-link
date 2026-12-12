@@ -117,7 +117,7 @@ object Looks {
         } else {
             0f
         }
-        Glyph(R.drawable.ic_link_again, tint, size, Modifier.rotate(turn))
+        Glyph(R.drawable.ic_link_again, tint, Modifier.rotate(turn), size)
     }
 }
 

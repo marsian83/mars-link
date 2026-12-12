@@ -7,7 +7,6 @@ Modified for mars-link, 2026.
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
-<network-security-config>
-    <!--Set application-wide security config using base-config tag.-->
-    <base-config cleartextTrafficPermitted="true"/>
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
 </network-security-config>

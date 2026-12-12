@@ -2,7 +2,13 @@
 <resources>
     <style name="LinkThemeBase" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar" />
 
-    <style name="LinkTheme" parent="LinkThemeBase" />
+    <style name="LinkThemeBase.V27" parent="LinkThemeBase">
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLightNavigationBar">?attr/isLightTheme</item>
+    </style>
+
+    <style name="LinkTheme" parent="LinkThemeBase.V27" />
 
     <style name="LinkThemeBase.NoActionBar" parent="LinkTheme">
         <item name="windowActionBar">false</item>

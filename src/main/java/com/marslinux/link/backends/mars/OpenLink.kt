@@ -18,7 +18,7 @@ object OpenLink {
     val INCOMING = setOf(PACKET)
     val OUTGOING = setOf(PACKET)
 
-    private const val LONGEST = 8 * 1024
+    const val LONGEST = 8 * 1024
     private const val NOTIFICATION_TAG = "mars-link-url"
     private val SCHEMES = setOf("http", "https")
     private val WHITESPACE = Regex("\\s+")

@@ -27,6 +27,7 @@ data class Picked(val buttons: List<NoteAction>, val screens: List<NoteAction>, 
 object NotifyRules {
     private const val MOST_BUTTONS = 3
     private const val LONGEST_LABEL = 60
+    private val MAP_SCHEMES = listOf("geo:", "google.navigation:")
 
     val INBOX_COVERED = setOf(
         "com.whatsapp",
@@ -60,8 +61,13 @@ object NotifyRules {
         return Picked(buttons.map(::noteAction), screens.map(::noteAction), reply?.let(::noteAction))
     }
 
-    fun webLink(action: String?, data: String?): String? =
-        data?.takeIf { action == Intent.ACTION_VIEW && OpenLink.host(it) != null }
+    fun laptopLink(action: String?, data: String?): String? =
+        data?.takeIf { action == Intent.ACTION_VIEW && (OpenLink.host(it) != null || isMapLink(it)) }
+
+    private fun isMapLink(link: String): Boolean =
+        link.length <= OpenLink.LONGEST &&
+            link.none { it.isISOControl() } &&
+            MAP_SCHEMES.any { link.startsWith(it, ignoreCase = true) }
 
     private fun noteAction(choice: Choice) = NoteAction(choice.index.toString(), choice.label)
 

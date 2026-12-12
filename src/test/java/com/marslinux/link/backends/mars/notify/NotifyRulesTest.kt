@@ -88,16 +88,21 @@ class NotifyRulesTest {
     }
 
     @Test
-    fun onlyAWebAddressToViewIsALinkTheLaptopCanOpen() {
+    fun aWebAddressOrAMapLinkToViewIsWhatTheLaptopCanOpen() {
         val view = "android.intent.action.VIEW"
-        assertEquals("https://example.org/a?b=c#d", NotifyRules.webLink(view, "https://example.org/a?b=c#d"))
-        assertEquals("http://example.org", NotifyRules.webLink(view, "http://example.org"))
-        assertNull(NotifyRules.webLink(view, "geo:28.61,77.20?q=Somewhere"))
-        assertNull(NotifyRules.webLink(view, "content://org.example/notes/7"))
-        assertNull(NotifyRules.webLink(view, "https://"))
-        assertNull(NotifyRules.webLink(view, null))
-        assertNull(NotifyRules.webLink(null, "https://example.org"))
-        assertNull(NotifyRules.webLink("org.example.TRACK", "https://example.org/track"))
+        assertEquals("https://example.org/a?b=c#d", NotifyRules.laptopLink(view, "https://example.org/a?b=c#d"))
+        assertEquals("http://example.org", NotifyRules.laptopLink(view, "http://example.org"))
+        assertEquals("geo:28.61,77.20?q=Somewhere", NotifyRules.laptopLink(view, "geo:28.61,77.20?q=Somewhere"))
+        assertEquals("geo:0,0?q=12 High Street", NotifyRules.laptopLink(view, "geo:0,0?q=12 High Street"))
+        assertEquals("google.navigation:q=Somewhere&mode=w", NotifyRules.laptopLink(view, "google.navigation:q=Somewhere&mode=w"))
+        assertNull(NotifyRules.laptopLink(view, "geo:0,0?q=a\nb"))
+        assertNull(NotifyRules.laptopLink(view, "geo:0,0?q=" + "a".repeat(9000)))
+        assertNull(NotifyRules.laptopLink(view, "content://org.example/notes/7"))
+        assertNull(NotifyRules.laptopLink(view, "https://"))
+        assertNull(NotifyRules.laptopLink(view, null))
+        assertNull(NotifyRules.laptopLink(null, "https://example.org"))
+        assertNull(NotifyRules.laptopLink("org.example.TRACK", "https://example.org/track"))
+        assertNull(NotifyRules.laptopLink("org.example.TRACK", "geo:28.61,77.20"))
     }
 
     @Test

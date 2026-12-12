@@ -187,7 +187,7 @@ object LaptopNotifications {
                 .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_DENIED)
                 .toBundle()
             val read = PendingIntent.OnFinished { _, screen, _, _, _ ->
-                work { tellPressed(laptop, key, actionId, NotifyRules.webLink(screen?.action, screen?.dataString)) }
+                work { tellPressed(laptop, key, actionId, NotifyRules.laptopLink(screen?.action, screen?.dataString)) }
             }
             runCatching { pressed.send(listener, 0, null, read, null, null, staysClosed) }.onFailure {
                 Log.w(TAG, "a notification's screen could not be read", it)

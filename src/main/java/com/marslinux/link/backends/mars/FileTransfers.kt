@@ -146,7 +146,7 @@ object FileTransfers {
         val names = offer.names
         val mimes = offer.mimes
         val total = offer.total
-        val laptop = laptopName(notice.optString("device"))
+        val laptop = Core.laptopName(notice.optString("device"))
         val free = freeBytes(context)
         if (free < total + SPARE_BYTES) {
             Log.i(TAG, "refused ${names.size} files, $total bytes: $free bytes free")
@@ -392,9 +392,6 @@ object FileTransfers {
         val extension = name.substringAfterLast('.', "").lowercase()
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "application/octet-stream"
     }
-
-    private fun laptopName(key: String): String =
-        runCatching { Core.laptops().firstOrNull { it.key == key }?.name }.getOrNull() ?: key.take(8)
 
     private fun freeBytes(context: Context): Long {
         val storage = context.getSystemService<StorageManager>() ?: return Long.MAX_VALUE

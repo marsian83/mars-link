@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
@@ -27,6 +28,7 @@ import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import org.json.JSONObject
 import com.marslinux.link.NetworkPacket
@@ -241,8 +243,7 @@ object BluetoothHid : InputManager.InputDeviceListener {
             state == BluetoothDevice.BOND_NONE && before == BluetoothDevice.BOND_BONDING -> {
                 endBonding(asked, failed = true)
                 Log.i(TAG, "the bond with the laptop was declined or failed")
-                app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
-                    .putBoolean(DECLINED_PREFIX + asked.key, true).apply()
+                app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit { putBoolean(DECLINED_PREFIX + asked.key, true) }
                 ThreadHelper.runOnNewThread { tellState(asked.key) }
             }
         }
@@ -252,7 +253,7 @@ object BluetoothHid : InputManager.InputDeviceListener {
         app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(DECLINED_PREFIX + laptop, false)
 
     private fun forgetDeclined(laptop: String) {
-        app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().remove(DECLINED_PREFIX + laptop).apply()
+        app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit { remove(DECLINED_PREFIX + laptop) }
     }
 
     @WorkerThread
@@ -311,7 +312,7 @@ object BluetoothHid : InputManager.InputDeviceListener {
     private fun write(gatt: BluetoothGatt, claim: BluetoothGattCharacteristic, token: ByteArray): Boolean =
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                gatt.writeCharacteristic(claim, token, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS
+                gatt.writeCharacteristic(claim, token, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
             } else {
                 @Suppress("DEPRECATION")
                 claim.value = token

@@ -3,7 +3,6 @@ package com.marslinux.link.backends.mars.display
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -17,6 +16,7 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.graphics.drawable.toDrawable
 import com.marslinux.link.R
 
 class DisplayActivity : Activity(), SurfaceHolder.Callback, Decoder.Events {
@@ -143,7 +143,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback, Decoder.Events {
 
     private fun fillScreen() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+        window.setBackgroundDrawable(Color.BLACK.toDrawable())
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }

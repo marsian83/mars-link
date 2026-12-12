@@ -98,8 +98,6 @@ object SoundAccess {
     fun cancel(context: Context, kind: Kind) {
         context.getSystemService<NotificationManager>()?.cancel(NOTIFICATION_TAG, kind.id)
     }
-
-    fun cancelAll(context: Context) = Kind.entries.forEach { cancel(context, it) }
 }
 
 class AllowSoundActivity : Activity() {

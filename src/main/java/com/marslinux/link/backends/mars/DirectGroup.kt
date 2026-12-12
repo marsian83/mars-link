@@ -1,6 +1,7 @@
 package com.marslinux.link.backends.mars
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -82,6 +83,7 @@ object DirectGroup {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
 
+    @SuppressLint("MissingPermission")
     fun join(group: Group) {
         val manager = p2p ?: return
         val channel = channel ?: return
@@ -155,6 +157,7 @@ object DirectGroup {
         })
     }
 
+    @SuppressLint("MissingPermission")
     private fun connect(group: Group, why: String) {
         val manager = p2p ?: return
         val channel = channel ?: return

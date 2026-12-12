@@ -137,7 +137,7 @@ class CableActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val accessory = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
-        BackgroundService.Start(this)
+        BackgroundService.start(this)
         if (accessory != null && Cable.isOurs(accessory)) {
             val app = applicationContext
             ThreadHelper.runOnNewThread {

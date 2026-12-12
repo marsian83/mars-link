@@ -43,64 +43,31 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * Handles the cache for album art. Downloading, decoding, resizing and caching are delegated to Coil.
- */
 internal object AlbumArtCache {
     private const val TAG = "MarsLink/Mpris/AlbumArtCache"
 
-    /**
-     * Urls we failed to fetch, so we don't retry them. Bounded, so they get retried eventually.
-     */
     private val failedUrls = LruCache<String, Boolean>(10)
 
-    /**
-     * Urls currently being loaded or written to the disk cache.
-     */
     private val pendingUrls: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /**
-     * Urls we asked the connected device to transfer, with the time we asked, so we don't ask again while waiting.
-     */
     private val requestedTransfers = ConcurrentHashMap<String, Long>()
 
-    /**
-     * After this long without an answer, we ask the connected device to transfer the art again.
-     */
     private const val TRANSFER_REQUEST_TIMEOUT_MS = 30_000L
 
-    /**
-     * Loads album art from http(s) or from the disk cache (for art transferred from the device).
-     * Its memory cache holds at most 16 MB of uncompressed bitmaps, and its disk cache at most 12 MB of image files.
-     */
     private lateinit var imageLoader: ImageLoader
 
     private lateinit var appContext: Context
 
-    /**
-     * Used to check if the connection is metered
-     */
     private lateinit var connectivityManager: ConnectivityManager
 
-    /**
-     * A list of plugins to notify on fetched album art
-     */
     private val registeredPlugins = CopyOnWriteArrayList<MprisPlugin>()
 
     val ALLOWED_SCHEMES = listOf("http", "https", "file", "data")
 
-    /**
-     * A list of art url schemes that require a transfer from the connected device.
-     */
     private val DEVICE_FETCH_SCHEMES = listOf("file")
 
     private val cacheScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    /**
-     * Initializes the disk cache. Needs to be called at least once before trying to use the cache
-     *
-     * @param context The context
-     */
     @Synchronized
     fun initializeDiskCache(context: Context) {
         if (this::imageLoader.isInitialized) return
@@ -125,34 +92,15 @@ internal object AlbumArtCache {
             .build()
     }
 
-    /**
-     * Registers a mpris plugin, such that it gets notified of fetched album art
-     *
-     * @param mpris The mpris plugin
-     */
     fun registerPlugin(mpris: MprisPlugin) {
         registeredPlugins.add(mpris)
     }
 
-    /**
-     * Deregister a mpris plugin
-     *
-     * @param mpris The mpris plugin
-     */
     fun deregisterPlugin(mpris: MprisPlugin) {
         registeredPlugins.remove(mpris)
     }
 
-    /**
-     * Get the album art for the given url.
-     * If it's not in the in-memory cache, will initiate a request to load it, and
-     * [MprisPlugin.fetchedAlbumArt] will be called with it once loaded.
-     *
-     * @param albumUrl The album art url
-     * @return A bitmap for the album art. Can be null if not (yet) found
-     */
     fun getAlbumArt(albumUrl: String, plugin: MprisPlugin, player: String): Bitmap? {
-        // If the url is invalid, return "no album art"
         if (albumUrl.isEmpty()) {
             return null
         }
@@ -167,10 +115,8 @@ internal object AlbumArtCache {
             return null
         }
 
-        // First, check the in-memory cache
         getFromMemoryCache(albumUrl)?.let { return it }
 
-        // Do not retry failed fetches
         if (failedUrls[albumUrl] != null) {
             return null
         }
@@ -181,19 +127,17 @@ internal object AlbumArtCache {
 
         val fromDevice = url.scheme in DEVICE_FETCH_SCHEMES
         if (fromDevice && !isInDiskCache(albumUrl)) {
-            // Special-case file, since we need to fetch it from the connected device
             val now = SystemClock.elapsedRealtime()
             var shouldAsk = false
             requestedTransfers.compute(albumUrl) { _, askedAt ->
                 if (askedAt != null && now - askedAt < TRANSFER_REQUEST_TIMEOUT_MS) {
-                    askedAt // Already waiting for it
+                    askedAt
                 } else {
                     shouldAsk = true
                     now
                 }
             }
             if (shouldAsk && !plugin.askTransferAlbumArt(albumUrl, player)) {
-                // It doesn't support transferring the art, so mark it as failed
                 requestedTransfers.remove(albumUrl)
                 failedUrls.put(albumUrl, true)
             }
@@ -217,23 +161,13 @@ internal object AlbumArtCache {
         }
     }
 
-    /**
-     * Loads the album art (from the disk cache or the network) and hands it to the plugins
-     *
-     * @param albumUrl   The url
-     * @param fromDevice Whether the art was transferred from the connected device, so it can only come from the disk cache
-     */
     private fun load(albumUrl: String, fromDevice: Boolean) {
-        // Embedded images in a data: url need no download nor disk cache
         val isDataUrl = albumUrl.startsWith("data:")
-        // Only download art on unmetered networks (wifi etc.), but still use what's in the disk cache
         val metered = ConnectivityManagerCompat.isActiveNetworkMetered(connectivityManager)
         if (!fromDevice && !isDataUrl && metered && !isInDiskCache(albumUrl)) {
-            // Not a failure, it will be downloaded once we are on an unmetered network
             return
         }
         if (!pendingUrls.add(albumUrl)) {
-            // Was already pending
             return
         }
         val request = ImageRequest.Builder(appContext)
@@ -242,9 +176,7 @@ internal object AlbumArtCache {
             .diskCacheKey(albumUrl)
             .networkCachePolicy(if (metered) CachePolicy.DISABLED else CachePolicy.ENABLED)
             .diskCachePolicy(if (isDataUrl) CachePolicy.DISABLED else CachePolicy.ENABLED)
-            // The bitmaps get passed to the media session and notifications
             .allowHardware(false)
-            // Downscale big images (we don't need more for the notification or the now playing screen), never upscale
             .size(1024)
             .precision(Precision.INEXACT)
             .listener(
@@ -260,7 +192,6 @@ internal object AlbumArtCache {
                     pendingUrls.remove(albumUrl)
                     Log.d(TAG, "Failed to load album art: $albumUrl", result.throwable)
                     failedUrls.put(albumUrl, true)
-                    // It might be an invalid image, don't keep it
                     try {
                         imageLoader.diskCache?.remove(albumUrl)
                     } catch (e: IOException) {
@@ -272,17 +203,10 @@ internal object AlbumArtCache {
         imageLoader.enqueue(request)
     }
 
-    /**
-     * Transfer an asked-for album art payload to the disk cache.
-     *
-     * @param albumUrl The url of the album art (must be one of the [DEVICE_FETCH_SCHEMES])
-     * @param payload  The payload input stream
-     */
     fun payloadToDiskCache(albumUrl: String, payload: Payload?) {
         if (payload == null) {
             return
         }
-        // We need the disk cache for this
         val diskCache = if (this::imageLoader.isInitialized) imageLoader.diskCache else null
         if (diskCache == null) {
             Log.e(TAG, "The disk cache is not initialized!")
@@ -291,15 +215,12 @@ internal object AlbumArtCache {
         }
         val url = albumUrl.toUri()
         if (url.scheme !in DEVICE_FETCH_SCHEMES) {
-            // Shouldn't happen (checked on receival of the url), but just to be sure
             Log.e(TAG, "Got invalid art url with payload: $albumUrl")
             payload.close()
             return
         }
 
-        // Check if we already have this art, or are already fetching it
         val alreadyHandled = getFromMemoryCache(albumUrl) != null || isInDiskCache(albumUrl) || !pendingUrls.add(albumUrl)
-        // We got an answer, and from now on pendingUrls prevents asking again
         requestedTransfers.remove(albumUrl)
         if (alreadyHandled) {
             payload.close()
@@ -333,21 +254,14 @@ internal object AlbumArtCache {
                 payload.close()
                 pendingUrls.remove(albumUrl)
             }
-            // Now it's in the disk cache, so it can be loaded
             if (stored) {
                 load(albumUrl, fromDevice = true)
             }
         }
     }
 
-    /**
-     * Album art transferred from the connected device, which can only be found in the disk cache
-     */
     private class DeviceAlbumArt(val url: String)
 
-    /**
-     * Reads [DeviceAlbumArt] from the disk cache. Prevents Coil from interpreting file:// urls as local files.
-     */
     private class DeviceAlbumArtFetcher(private val url: String, private val diskCache: DiskCache) : Fetcher {
         override suspend fun fetch(): FetchResult {
             val snapshot = diskCache.openSnapshot(url) ?: throw IOException("Album art not in the disk cache: $url")

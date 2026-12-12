@@ -13,26 +13,10 @@ import android.util.Log
 
 class StartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        // Log.e("MarsLink", "Broadcast event: "+intent.getAction());
-
-        val action = intent.action
-
-        when (action) {
-            Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                Log.i("MarsLink", "MyUpdateReceiver")
-                BackgroundService.Start(context)
-            }
-
-            Intent.ACTION_BOOT_COMPLETED -> {
-                Log.i("MarsLink", "StartReceiver")
-                BackgroundService.Start(context)
-            }
-
-            Intent.ACTION_SCREEN_ON -> {
-                BackgroundService.ForceRefreshConnections(context)
-            }
-
-            else -> Log.i("BroadcastReceiver", "Ignoring broadcast event: ${intent.action}")
+        when (intent.action) {
+            Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_BOOT_COMPLETED -> BackgroundService.start(context)
+            Intent.ACTION_SCREEN_ON -> BackgroundService.forceRefreshConnections(context)
+            else -> Log.i("MarsLink/Start", "Ignoring broadcast event: ${intent.action}")
         }
     }
 }

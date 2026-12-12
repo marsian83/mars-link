@@ -74,7 +74,7 @@ class NetworkPacketTest {
         Assert.assertNull(np.getStringOrNull("nil"))
         Assert.assertEquals(-1, np.getInt("missing"))
         Assert.assertFalse(np.hasPayload())
-        Assert.assertFalse(np.hasPayloadTransferInfo())
+        Assert.assertTrue(np.payloadTransferInfo.isEmpty())
     }
 
     @Test(expected = SerializationException::class)

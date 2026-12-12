@@ -16,13 +16,13 @@ import com.marslinux.link.Device
 import com.marslinux.link.NetworkPacket
 
 class PingPluginTest {
-    // Mocks the necessary components to test the PingPlugin
     private fun executeWithMocks(test: (device: Device, plugin: PingPlugin, notificationManager: NotificationManager) -> Unit) {
         val plugin = PingPlugin()
         val notificationManager = mockk<NotificationManager> {
             every { notify(any(), any()) } returns Unit
         }
         val context = mockk<Context> {
+            every { packageName } returns "test"
             every { getSharedPreferences(any(), any()) } returns mockk<SharedPreferences>()
             every { getSystemService<NotificationManager>() } returns notificationManager
             every { getString(any()) } returns "STRING"
@@ -44,8 +44,6 @@ class PingPluginTest {
         }
     }
 
-    // Tests all 3 return paths of PingPlugin.onPacketReceived
-
     @Test
     fun wrongPacketType() {
         executeWithMocks { device, plugin, notificationManager ->
@@ -59,7 +57,6 @@ class PingPluginTest {
     fun sendsNotificationNoMessage() {
         executeWithMocks { device, plugin, notificationManager ->
             val np = NetworkPacket("mars.ping")
-            // np["message"] not set here
             assert(plugin.onPacketReceived(np))
 
             verify(exactly = 1) { notificationManager.notify(42, any()) }

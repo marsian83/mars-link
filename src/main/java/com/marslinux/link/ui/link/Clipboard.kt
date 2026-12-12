@@ -37,7 +37,7 @@ class SendClipboardActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        BackgroundService.Start(this)
+        BackgroundService.start(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

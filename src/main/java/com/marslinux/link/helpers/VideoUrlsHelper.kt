@@ -14,14 +14,13 @@ object VideoUrlsHelper {
     private const val MINUTES_IN_HOUR = 60
     private const val SECONDS_IN_HOUR = SECONDS_IN_MINUTE * MINUTES_IN_HOUR
 
-    /** PeerTube uses a Flickr Base58 encoded short UUID (alphanumeric, but 0, O, I, and l are excluded) with a length of 22 characters **/
     private val peerTubePathPattern = Regex("^/w/[1-9a-km-zA-HJ-NP-Z]{22}(\\?.+)?$")
 
     @Throws(MalformedURLException::class)
     fun formatUriWithSeek(address: String, positionMillis: Long): String {
         val positionSeconds = positionMillis / 1000
         if (positionSeconds <= 0) {
-            return address // do not change the url if time is zero
+            return address
         }
         val (host, path) = URL(address).let { Pair(it.host.lowercase(), it.path) }
         return when {
@@ -65,7 +64,6 @@ object VideoUrlsHelper {
 
         val currentValue = params[parameter]
         if (currentValue != null && !currentValue.matches(valuePattern)) {
-            // The argument exists but it doesn't match the format we expect, did we match the wrong url?
             return url
         }
         params[parameter] = newValue
@@ -88,10 +86,6 @@ object VideoUrlsHelper {
         return url
     }
 
-    /**
-     *  @param timestamp in seconds
-     *  @return timestamp formatted as e.g. "01h02m34s"
-     * */
     private fun formatTimestampHMS(timestamp: Long): String {
         if (timestamp == 0L) return "0s"
 

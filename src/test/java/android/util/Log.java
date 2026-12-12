@@ -1,6 +1,5 @@
 package android.util;
 
-// Based on https://stackoverflow.com/questions/36787449/how-to-mock-method-e-in-log
 public class Log {
     public static int d(String tag, String msg) {
         System.out.println("DEBUG: " + tag + ": " + msg);

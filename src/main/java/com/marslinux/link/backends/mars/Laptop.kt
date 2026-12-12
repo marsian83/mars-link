@@ -3,7 +3,6 @@ package com.marslinux.link.backends.mars
 import org.json.JSONObject
 import com.marslinux.link.DeviceInfo
 import com.marslinux.link.DeviceType
-import com.marslinux.link.helpers.DeviceHelper
 
 data class Group(val name: String, val passphrase: String) {
     companion object {
@@ -30,12 +29,7 @@ data class Laptop(
     val onBluetooth: Boolean
         get() = via == VIA_BLUETOOTH
 
-    fun deviceInfo() = DeviceInfo(
-        id = key,
-        name = name,
-        type = DeviceType.LAPTOP,
-        protocolVersion = DeviceHelper.PROTOCOL_VERSION,
-    )
+    fun deviceInfo() = DeviceInfo(id = key, name = name, type = DeviceType.LAPTOP)
 
     companion object {
         private const val VIA_NETWORK = "network"

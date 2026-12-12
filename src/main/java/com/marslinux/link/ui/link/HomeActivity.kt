@@ -76,7 +76,7 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        BackgroundService.Start(this)
+        BackgroundService.start(this)
         sendingTo = savedInstanceState?.getString(SENDING_TO)
         askedNearby = savedInstanceState != null
         setContent {
@@ -343,7 +343,7 @@ private fun Ask(@DrawableRes icon: Int, @StringRes title: Int, @StringRes why: I
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Glyph(icon, link.accent, 22.dp, Modifier.padding(top = 1.dp))
+        Glyph(icon, link.accent, Modifier.padding(top = 1.dp), 22.dp)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = link.ink)
             Text(stringResource(why), style = MaterialTheme.typography.bodySmall, color = link.muted)

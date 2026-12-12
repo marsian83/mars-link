@@ -1,9 +1,9 @@
 package com.marslinux.link.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import com.marslinux.link.BackgroundService
 import com.marslinux.link.ui.link.FailedScreen
 import com.marslinux.link.ui.link.HomeActivity
@@ -43,7 +44,7 @@ class PairWithLaptopActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        BackgroundService.Start(this)
+        BackgroundService.start(this)
         cameraAllowed = allowed(Manifest.permission.CAMERA)
         if (!cameraAllowed && savedInstanceState == null) askCamera.launch(Manifest.permission.CAMERA)
         offerLink(intent)
@@ -117,13 +118,14 @@ class PairWithLaptopActivity : ComponentActivity() {
         }
     }
 
+    @SuppressLint("BatteryLife")
     private fun askBackground() {
         val power = getSystemService<PowerManager>()
         if (power == null || power.isIgnoringBatteryOptimizations(packageName)) {
             askInstalls()
             return
         }
-        val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+        val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:$packageName".toUri())
         runCatching { askBackgroundUse.launch(request) }.onFailure { askInstalls() }
     }
 
@@ -132,7 +134,7 @@ class PairWithLaptopActivity : ComponentActivity() {
             done()
             return
         }
-        val request = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+        val request = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$packageName".toUri())
         runCatching { askInstallsUse.launch(request) }.onFailure { done() }
     }
 
@@ -145,7 +147,7 @@ class PairWithLaptopActivity : ComponentActivity() {
         if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
             askCamera.launch(Manifest.permission.CAMERA)
         } else {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
         }
     }
 

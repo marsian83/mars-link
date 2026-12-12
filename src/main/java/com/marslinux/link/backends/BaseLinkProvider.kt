@@ -31,35 +31,20 @@ abstract class BaseLinkProvider {
         connectionReceivers.add(cr)
     }
 
-    fun removeConnectionReceiver(cr: ConnectionReceiver): Boolean {
-        return connectionReceivers.remove(cr)
-    }
-
-    /**
-     * To be called from the child classes when a link to a new device is established
-     */
     @WorkerThread
     protected open fun onConnectionReceived(link: BaseLink) {
-        // Log.i("MarsLink/LinkProvider", "onConnectionReceived")
         for (cr in connectionReceivers) {
             cr.onConnectionReceived(link)
         }
     }
 
-    /**
-     * To be called from the child classes when a link to an existing device is disconnected
-     */
     @WorkerThread
     open fun onConnectionLost(link: BaseLink) {
-        // Log.i("MarsLink/LinkProvider", "connectionLost")
         for (cr in connectionReceivers) {
             cr.onConnectionLost(link)
         }
     }
 
-    /**
-     * To be called from the child classes when we discover new DeviceInfo for an already linked device.
-     */
     @WorkerThread
     protected open fun onDeviceInfoUpdated(deviceInfo: DeviceInfo) {
         for (cr in connectionReceivers) {

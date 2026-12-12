@@ -38,8 +38,6 @@ object NotificationHelper {
             .setName(context.getString(R.string.notification_channel_filetransfer_error))
             .setVibrationEnabled(false)
             .build()
-        /* This notification should be highly visible *only* if the user looks at their phone */
-        /* It should not be a distraction. It should be a convenient button to press          */
         val continueWatchingChannel = NotificationChannelCompat.Builder(Channels.CONTINUEWATCHING, NotificationManagerCompat.IMPORTANCE_HIGH)
             .setName(context.getString(R.string.notification_channel_keepwatching))
             .setVibrationEnabled(false)

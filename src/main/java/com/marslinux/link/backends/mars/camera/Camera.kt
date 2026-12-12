@@ -1,6 +1,7 @@
 package com.marslinux.link.backends.mars.camera
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
@@ -162,6 +163,7 @@ object Camera : CameraCapture.Events {
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mars-link:camera")
             ?.apply {
                 setReferenceCounted(false)
+                @SuppressLint("WakelockTimeout")
                 acquire()
             }
     }

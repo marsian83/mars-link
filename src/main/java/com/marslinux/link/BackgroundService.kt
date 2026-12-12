@@ -30,13 +30,6 @@ import com.marslinux.link.backends.mars.LinkNotification
 import com.marslinux.link.backends.mars.MarsLinkProvider
 import com.marslinux.link.backends.mars.sound.SoundAccess
 
-/**
- * This class (still) does 3 things:
- * - Keeps the app running by creating a foreground notification.
- * - Holds references to the active LinkProviders, but doesn't handle the DeviceLink those create (the LinkApp class does that).
- * - Listens for network connectivity changes and tells the LinkProviders to re-check for devices.
- * It can be started by the StartReceiver on some events or when the MainActivity is launched.
- */
 class BackgroundService : Service() {
     private lateinit var applicationInstance: LinkApp
 
@@ -71,39 +64,28 @@ class BackgroundService : Service() {
         }
     }
 
-    fun removeConnectionListener(connectionReceiver: ConnectionReceiver) {
-        for (linkProvider in linkProviders) {
-            linkProvider.removeConnectionReceiver(connectionReceiver)
-        }
-    }
-
-    /** This will called only once, even if we launch the service intent several times */
     @MainThread
     override fun onCreate() {
         super.onCreate()
-        Log.d("MarsLink/BgService", "onCreate")
+        Log.d(TAG, "onCreate")
         this.applicationInstance = LinkApp.getInstance()
         instance = this
 
         LinkApp.getInstance().addDeviceListChangedCallback("BackgroundService", this::updateForegroundNotification)
 
-        // Register screen on listener
         val filter = IntentFilter(Intent.ACTION_SCREEN_ON)
         screenOnReceiver = StartReceiver().also {
             registerReceiver(it, filter)
         }
 
-        // Watch for changes on all network connections except cellular networks
         val networkRequestBuilder = createNonCellularNetworkRequestBuilder()
         val connectivityManager = this.getSystemService<ConnectivityManager>()
         networkCallback = object : NetworkCallback() {
 
-            // All callbacks run on a dedicated thread that isn't the main thread
-
             private val availableNetworks = mutableSetOf<Network>()
 
             override fun onAvailable(network: Network) {
-                Log.i("BackgroundService", "Valid network available")
+                Log.i(TAG, "Valid network available")
                 synchronized(availableNetworks) {
                     availableNetworks.add(network)
                 }
@@ -111,7 +93,7 @@ class BackgroundService : Service() {
             }
 
             override fun onLost(network: Network) {
-                Log.i("BackgroundService", "Valid network lost")
+                Log.i(TAG, "Valid network lost")
                 synchronized(availableNetworks) {
                     availableNetworks.remove(network)
                 }
@@ -122,7 +104,7 @@ class BackgroundService : Service() {
         }
 
         registerLinkProviders()
-        addConnectionListener(applicationInstance.connectionListener) // Link Providers need to be already registered
+        addConnectionListener(applicationInstance.connectionListener)
         for (linkProvider in linkProviders) {
             linkProvider.onStart()
         }
@@ -132,7 +114,7 @@ class BackgroundService : Service() {
     private fun createForegroundNotification(): Notification = LinkNotification.build(this)
 
     override fun onDestroy() {
-        Log.d("MarsLink/BgService", "onDestroy")
+        Log.d(TAG, "onDestroy")
         initialized = false
         for (linkProvider in linkProviders) {
             linkProvider.onStop()
@@ -154,7 +136,7 @@ class BackgroundService : Service() {
             startForeground(FOREGROUND_NOTIFICATION_ID, createForegroundNotification(), SoundAccess.foregroundTypes(this))
             true
         } catch (e: SecurityException) {
-            Log.w("BackgroundService", "No while-in-use access for the microphone or camera type", e)
+            Log.w(TAG, "No while-in-use access for the microphone or camera type", e)
             SoundAccess.lostWhileInUse()
             false
         }
@@ -167,7 +149,7 @@ class BackgroundService : Service() {
                 startForeground(FOREGROUND_NOTIFICATION_ID, createForegroundNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             }
         } catch (e: RuntimeException) {
-            Log.w("BackgroundService", "Couldn't startForeground: ${e.javaClass.name}")
+            Log.w(TAG, "Couldn't startForeground: ${e.javaClass.name}")
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -189,8 +171,6 @@ class BackgroundService : Service() {
 
         private fun createNonCellularNetworkRequestBuilder(): NetworkRequest.Builder {
             return NetworkRequest.Builder().apply {
-                // NetworkRequest.Builder requires NET_CAPABILITY_NOT_VPN by default.
-                // Remove it so this request can match VPN networks as well.
                 removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 addTransportType(NetworkCapabilities.TRANSPORT_VPN)
@@ -208,7 +188,7 @@ class BackgroundService : Service() {
             return try {
                 ContextCompat.startForegroundService(context, intent)
                 true
-            } catch (e: IllegalStateException) { // To catch ForegroundServiceStartNotAllowedException
+            } catch (e: IllegalStateException) {
                 Log.w(TAG, "Couldn't start BackgroundService", e)
                 false
             }
@@ -217,14 +197,14 @@ class BackgroundService : Service() {
         fun startWhileVisible(context: Context): Boolean =
             startService(context, Intent(context, BackgroundService::class.java))
 
-        fun Start(context: Context) {
-            Log.d(TAG, "Start")
+        fun start(context: Context) {
+            Log.d(TAG, "start")
             val intent = Intent(context, BackgroundService::class.java)
             startService(context, intent)
         }
 
-        fun ForceRefreshConnections(context: Context) {
-            Log.d(TAG, "ForceRefreshConnections")
+        fun forceRefreshConnections(context: Context) {
+            Log.d(TAG, "forceRefreshConnections")
             val service = instance
             if (initialized && service != null) {
                 service.onNetworkChange(null)

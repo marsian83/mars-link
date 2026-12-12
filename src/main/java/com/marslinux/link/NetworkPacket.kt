@@ -35,15 +35,6 @@ class NetworkPacket private constructor(
         payloadTransferInfo = JsonObject(emptyMap())
     )
 
-    @Volatile
-    var isCanceled: Boolean = false
-        private set
-
-    fun cancel() {
-        isCanceled = true
-    }
-
-    // Returns the value as a primitive, or null if it's missing, JSON null or not a primitive
     private fun primitive(key: String): JsonPrimitive? {
         val value = mBody[key]
         return if (value is JsonPrimitive && value !is JsonNull) value else null
@@ -125,14 +116,12 @@ class NetworkPacket private constructor(
     }
 
     operator fun set(key: String, value: Double) {
-        // NaN and infinity can't be represented in JSON
         if (value.isFinite()) {
             mBody[key] = JsonPrimitive(value)
         }
     }
 
     operator fun set(key: String, value: Float) {
-        // NaN and infinity can't be represented in JSON
         if (value.isFinite()) {
             mBody[key] = JsonPrimitive(value)
         }
@@ -148,10 +137,6 @@ class NetworkPacket private constructor(
         } else {
             mBody[key] = value
         }
-    }
-
-    fun getJsonObject(key: String): JsonObject? {
-        return mBody[key] as? JsonObject
     }
 
     operator fun set(key: String, value: JsonObject?) {
@@ -226,18 +211,10 @@ class NetworkPacket private constructor(
 
     fun hasPayload(): Boolean {
         val payload = payload
-        // FIXME: Should payload.payloadSize != 0L be an assert instead?
         return payload != null && payload.payloadSize != 0L
     }
 
-    fun hasPayloadTransferInfo(): Boolean {
-        return payloadTransferInfo.isNotEmpty()
-    }
-
     class Payload : Closeable {
-        /**
-         * **NOTE: Do not close the InputStream directly call Payload.close() instead, this is because of this [bug](https://issuetracker.google.com/issues/37018094)**
-         */
         val inputStream: InputStream?
         private val inputSocket: Socket?
         val payloadSize: Long
@@ -246,9 +223,6 @@ class NetworkPacket private constructor(
 
         constructor(data: ByteArray) : this(ByteArrayInputStream(data), data.size.toLong())
 
-        /**
-         * **NOTE: Do not use this to set an SSLSockets InputStream as the payload, use Payload(Socket, long) instead because of this [bug](https://issuetracker.google.com/issues/37018094)**
-         */
         constructor(inputStream: InputStream?, payloadSize: Long) {
             this.inputSocket = null
             this.inputStream = inputStream
@@ -267,28 +241,19 @@ class NetworkPacket private constructor(
         }
     }
 
-    /** The on-the-wire representation of a packet */
     @OptIn(ExperimentalSerializationApi::class)
     @Serializable
     private class SerializedPacket(
         val id: Long = 0,
         val type: String,
         val body: JsonObject,
-        @EncodeDefault(EncodeDefault.Mode.NEVER) // omit instead of writing null, peers check for the key's presence
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
         val payloadSize: Long? = null,
         @EncodeDefault(EncodeDefault.Mode.NEVER)
         val payloadTransferInfo: JsonObject? = null,
     )
 
     companion object {
-        const val PACKET_TYPE_IDENTITY: String = "mars.identity"
-        const val PACKET_TYPE_PAIR: String = "mars.pair"
-
-        val PROTOCOL_PACKET_TYPES: List<String> = listOf(
-            PACKET_TYPE_IDENTITY,
-            PACKET_TYPE_PAIR
-        )
-
         @Throws(SerializationException::class)
         fun unserialize(s: String): NetworkPacket {
             val serialized = json.decodeFromString<SerializedPacket>(s)

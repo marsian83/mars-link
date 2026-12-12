@@ -3,13 +3,6 @@ package com.marslinux.link
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 
-/**
- * Mock implementation of shared preference, which just saves data in memory using map.
- *
- * It DOES NOT support transactions, changes are immediate
- *
- * From https://gist.github.com/amardeshbd/354173d00b988574ee5019c4ba0c8a0b
- */
 internal class MockSharedPreference : SharedPreferences {
     private val preferenceMap = HashMap<String, Any?>()
     private val preferenceEditor = MockSharedPreferenceEditor(preferenceMap)
@@ -73,7 +66,6 @@ internal class MockSharedPreference : SharedPreferences {
         }
 
         override fun apply() {
-            // Nothing to do, everything is saved in memory.
         }
     }
 }

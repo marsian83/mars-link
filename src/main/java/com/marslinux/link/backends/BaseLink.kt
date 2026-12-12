@@ -9,7 +9,6 @@ package com.marslinux.link.backends
 
 import android.content.Context
 import androidx.annotation.WorkerThread
-import com.marslinux.link.Device
 import com.marslinux.link.DeviceInfo
 import com.marslinux.link.NetworkPacket
 import java.io.IOException
@@ -24,7 +23,6 @@ abstract class BaseLink(
 
     private val receivers = mutableListOf<PacketReceiver>()
 
-    /* To be implemented by each link for pairing handlers */
     abstract val name: String
 
     abstract val deviceInfo: DeviceInfo
@@ -40,7 +38,6 @@ abstract class BaseLink(
         receivers.remove(pr)
     }
 
-    // Should be called from a background thread listening for packets
     fun packetReceived(np: NetworkPacket) {
         for (pr in receivers) {
             pr.onPacketReceived(np)
@@ -51,8 +48,7 @@ abstract class BaseLink(
         linkProvider.onConnectionLost(this)
     }
 
-    // TO OVERRIDE, should be sync. If sendPayloadFromSameThread is false, it should only block to send the packet but start a separate thread to send the payload.
     @WorkerThread
     @Throws(IOException::class)
-    abstract fun sendPacket(np: NetworkPacket, callback: Device.SendPacketStatusCallback, sendPayloadFromSameThread: Boolean): Boolean
+    abstract fun sendPacket(np: NetworkPacket): Boolean
 }

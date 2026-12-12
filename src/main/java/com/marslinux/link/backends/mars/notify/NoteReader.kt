@@ -15,6 +15,9 @@ object NoteReader {
     private const val LONGEST_TITLE = 300
     private const val LONGEST_TEXT = 4000
 
+    private fun keptOffLockScreen(ranking: Ranking?): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ranking?.lockscreenVisibilityOverride == Notification.VISIBILITY_SECRET
+
     fun read(context: Context, posted: StatusBarNotification, ranking: Ranking?, update: Boolean): Note? {
         val notification = posted.notification
         val extras = notification.extras
@@ -35,8 +38,7 @@ object NoteReader {
         val appName = PostingApps.label(context, posted.packageName)
         NotifyChoices.saw(context, posted.packageName, appName)
         if (!NotifyChoices.appOn(context, posted.packageName)) return null
-        val secret = notification.visibility == Notification.VISIBILITY_SECRET ||
-            ranking?.lockscreenVisibilityOverride == Notification.VISIBILITY_SECRET
+        val secret = notification.visibility == Notification.VISIBILITY_SECRET || keptOffLockScreen(ranking)
         val picked = if (secret) Picked(emptyList(), null) else NotifyRules.pick(choices(notification))
         val alertsOnce = notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0
         return Note(

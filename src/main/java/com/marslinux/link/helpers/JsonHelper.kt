@@ -12,8 +12,8 @@ import kotlinx.serialization.json.Json
 object JsonHelper {
     @OptIn(ExperimentalSerializationApi::class)
     val json = Json {
-        ignoreUnknownKeys = true // when unserializing, do not throw if the JSON has more fields than the @Serializable class
-        encodeDefaults = true // when serializing, write fields that contain their default values
-        maxNestingDepth = 64 // when unserializing, don't try to decode infinitely deep packets
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        maxNestingDepth = 64
     }
 }

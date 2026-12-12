@@ -30,12 +30,6 @@ import com.marslinux.link.R
 
 @LoadablePlugin
 class PingPlugin : Plugin() {
-    override val displayName: String
-        get() = context.resources.getString(R.string.pref_plugin_ping)
-
-    override val description: String
-        get() = context.resources.getString(R.string.pref_plugin_ping_desc)
-
     override fun onPacketReceived(np: NetworkPacket): Boolean {
         if (np.type != PACKET_TYPE_PING) {
             Log.e(TAG, "Ping plugin should not receive packets other than pings!")
@@ -49,14 +43,13 @@ class PingPlugin : Plugin() {
             val id = SystemClock.elapsedRealtime().toInt()
             Pair(id, np.getString("message"))
         } else {
-            val id = 42 // A unique id to create only one notification
+            val id = 42
             Pair(id, "Ping!")
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val permissionResult = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             if (permissionResult != PackageManager.PERMISSION_GRANTED) {
-                // If notifications are not allowed, show a toast instead of a notification
                 Handler(Looper.getMainLooper()).post {
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 }

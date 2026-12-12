@@ -122,16 +122,16 @@ class VideoUrlsHelperTest {
             Assert.assertEquals(to, formatted)
         }
         val invalidUrls = listOf(
-            "https://video.blender.org/w/472h2s5srBFmAOhiZVw96R?start=01m27s", // invalid character (O)
-            "https://video.blender.org/w/mDyZP2TrdjjjNIMoVUgPM2?start=01m27s", // invalid character (I)
-            "https://video.blender.org/w/evhMcVhvK6VeAlJwCSuHSe?start=01m27s", // invalid character (l)
-            "https://video.blender.org/w/54tzKpEguEEu20Hi8Lcpna?start=01m27s", // invalid character (0)
-            "https://video.blender.org/w/o5VtGNQaNpFNHiJbLy4eM?start=01m27s", // invalid length (21)
-            "https://video.blender.org/w/hb43bRmBzNpHd4sW74Y4cyAB?start=01m27s", // invalid length (23)
+            "https://video.blender.org/w/472h2s5srBFmAOhiZVw96R?start=01m27s",
+            "https://video.blender.org/w/mDyZP2TrdjjjNIMoVUgPM2?start=01m27s",
+            "https://video.blender.org/w/evhMcVhvK6VeAlJwCSuHSe?start=01m27s",
+            "https://video.blender.org/w/54tzKpEguEEu20Hi8Lcpna?start=01m27s",
+            "https://video.blender.org/w/o5VtGNQaNpFNHiJbLy4eM?start=01m27s",
+            "https://video.blender.org/w/hb43bRmBzNpHd4sW74Y4cyAB?start=01m27s",
         )
         for (url in invalidUrls) {
             val formatted = VideoUrlsHelper.formatUriWithSeek(url, 90_000L)
-            Assert.assertEquals(url, formatted) // should not modify the URL
+            Assert.assertEquals(url, formatted)
         }
     }
 }

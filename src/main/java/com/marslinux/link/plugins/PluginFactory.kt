@@ -11,21 +11,19 @@ import android.util.Log
 import com.marslinux.link.Device
 
 object PluginFactory {
-    annotation class LoadablePlugin  // Annotate plugins with this so PluginFactory finds them
+    annotation class LoadablePlugin
+
+    private const val TAG = "MarsLink/PluginFactory"
 
     private var pluginInfo: Map<String, PluginInfo> = mapOf()
 
     fun initPluginInfo(context: Context) {
-        try {
-            pluginInfo = com.albertvaka.classindexksp.LoadablePlugin
-                .asSequence()
-                .map { it.java.getDeclaredConstructor().newInstance() as Plugin }
-                .onEach { it.setContext(context, null) }
-                .associate { Pair(it.pluginKey, PluginInfo(it)) }
-        } catch (e: Exception) {
-            throw RuntimeException(e)
-        }
-        Log.i("PluginFactory", "Loaded ${pluginInfo.size} plugins")
+        pluginInfo = com.albertvaka.classindexksp.LoadablePlugin
+            .asSequence()
+            .map { it.java.getDeclaredConstructor().newInstance() as Plugin }
+            .onEach { it.setContext(context, null) }
+            .associate { Pair(it.pluginKey, PluginInfo(it)) }
+        Log.i(TAG, "Loaded ${pluginInfo.size} plugins")
     }
 
     val availablePlugins: Set<String>
@@ -35,21 +33,16 @@ object PluginFactory {
     val outgoingCapabilities: Set<String>
         get() = pluginInfo.values.flatMap { plugin -> plugin.outgoingPacketTypes }.toSet()
 
-    fun getPluginInfo(pluginKey: String): PluginInfo = pluginInfo[pluginKey]!!
+    fun getPluginInfo(pluginKey: String): PluginInfo =
+        pluginInfo[pluginKey] ?: error("no plugin is called $pluginKey")
 
-    fun sortPluginList(plugins: Collection<String>): List<String> {
-        return plugins.sortedBy { pluginInfo[it]?.displayName }
-    }
-
-    fun instantiatePluginForDevice(context: Context, pluginKey: String, device: Device): Plugin? {
+    fun instantiatePluginForDevice(context: Context, pluginKey: String, device: Device): Plugin? =
         try {
-            val plugin = pluginInfo[pluginKey]?.instantiableClass?.getDeclaredConstructor()?.newInstance()?.apply { setContext(context, device) }
-            return plugin
+            pluginInfo[pluginKey]?.instantiableClass?.getDeclaredConstructor()?.newInstance()?.apply { setContext(context, device) }
         } catch (e: Exception) {
-            Log.e("PluginFactory", "Could not instantiate plugin: $pluginKey", e)
-            return null
+            Log.e(TAG, "Could not instantiate plugin: $pluginKey", e)
+            null
         }
-    }
 
     fun pluginsForCapabilities(incoming: Set<String>, outgoing: Set<String>): Set<String> {
         fun hasCommonCapabilities(info: PluginInfo): Boolean =
@@ -59,27 +52,17 @@ object PluginFactory {
         val (used, unused) = pluginInfo.entries.partition { hasCommonCapabilities(it.value) }
 
         for (pluginId in unused.map { it.key }) {
-            Log.d("PluginFactory", "Won't load $pluginId because of unmatched capabilities")
+            Log.d(TAG, "Won't load $pluginId because of unmatched capabilities")
         }
 
         return used.map { it.key }.toSet()
     }
 
-    class PluginInfo private constructor(
-        val displayName: String,
-        val description: String,
-        val isEnabledByDefault: Boolean,
-        val listenToUnpaired: Boolean,
-        val keepAliveWhenUnreachable: Boolean,
-        supportedPacketTypes: Array<String>,
-        outgoingPacketTypes: Array<String>,
-        val instantiableClass: Class<out Plugin>,
-    ) {
-        internal constructor(p: Plugin) : this(p.displayName, p.description,
-            p.isEnabledByDefault, p.listenToUnpairedDevices, p.keepAliveWhenUnreachable,
-            p.supportedPacketTypes, p.outgoingPacketTypes, p.javaClass)
-
-        val supportedPacketTypes: Set<String> = supportedPacketTypes.toSet()
-        val outgoingPacketTypes: Set<String> = outgoingPacketTypes.toSet()
+    class PluginInfo internal constructor(plugin: Plugin) {
+        val isEnabledByDefault: Boolean = plugin.isEnabledByDefault
+        val keepAliveWhenUnreachable: Boolean = plugin.keepAliveWhenUnreachable
+        val supportedPacketTypes: Set<String> = plugin.supportedPacketTypes.toSet()
+        val outgoingPacketTypes: Set<String> = plugin.outgoingPacketTypes.toSet()
+        val instantiableClass: Class<out Plugin> = plugin.javaClass
     }
 }

@@ -28,7 +28,7 @@ class SendToLaptopActivity : Activity() {
             finish()
             return
         }
-        BackgroundService.Start(this)
+        BackgroundService.start(this)
         val chosen = intent.getStringExtra(EXTRA_LAPTOP)
             ?: ShareTargets.laptopOf(intent.getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID))
         ThreadHelper.runOnNewThread {
@@ -97,14 +97,14 @@ class SendToLaptopActivity : Activity() {
         return buildList {
             add(FileTransfers.what(applicationContext, names, mimes))
             addAll(shown)
-            if (more > 0) add(getString(R.string.mars_and_more, more))
+            if (more > 0) add(resources.getQuantityString(R.plurals.mars_and_more, more, more))
         }.joinToString("\n")
     }
 
     private fun displayable(text: String): String {
         val visible = text.filter { it == '\n' || (it.category != CharCategory.CONTROL && it.category != CharCategory.FORMAT) }
         if (visible.length <= PREVIEW_CHARS) return visible
-        return visible.take(PREVIEW_CHARS).trimEnd() + "\n" + getString(R.string.mars_more_chars, visible.length - PREVIEW_CHARS)
+        return visible.take(PREVIEW_CHARS).trimEnd() + "\n" + resources.getQuantityString(R.plurals.mars_more_chars, visible.length - PREVIEW_CHARS, visible.length - PREVIEW_CHARS)
     }
 
     private fun dialogTheme(): Int {

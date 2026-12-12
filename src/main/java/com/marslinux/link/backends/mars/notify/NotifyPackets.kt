@@ -17,6 +17,7 @@ data class Note(
     val text: String,
     val icon: String?,
     val actions: List<NoteAction>,
+    val screens: List<NoteAction>,
     val reply: NoteAction?,
     val chat: Boolean,
     val silent: Boolean,
@@ -33,13 +34,14 @@ object NotifyPackets {
     const val ACTIVE = "mars.notification.active"
     const val ICON = "mars.notification.icon"
     const val REPLIED = "mars.notification.replied"
+    const val PRESSED = "mars.notification.pressed"
     const val ACTION = "mars.notification.action"
     const val REPLY = "mars.notification.reply"
     const val DISMISS = "mars.notification.dismiss"
     const val ICON_ASK = "mars.notification.icon.ask"
     const val RESEND = "mars.notification.resend"
 
-    val OUTGOING = setOf(POSTED, REMOVED, ACTIVE, ICON, REPLIED)
+    val OUTGOING = setOf(POSTED, REMOVED, ACTIVE, ICON, REPLIED, PRESSED)
     val INCOMING = setOf(ACTION, REPLY, DISMISS, ICON_ASK, RESEND)
 
     fun posted(note: Note): JsonObject = buildJsonObject {
@@ -50,6 +52,7 @@ object NotifyPackets {
         put("text", note.text)
         note.icon?.let { put("icon", it) }
         put("actions", buildJsonArray { note.actions.forEach { add(action(it)) } })
+        if (note.screens.isNotEmpty()) put("screens", buildJsonArray { note.screens.forEach { add(action(it)) } })
         note.reply?.let { put("reply", action(it)) }
         put("chat", note.chat)
         put("silent", note.silent)
@@ -71,6 +74,12 @@ object NotifyPackets {
     fun replied(key: String, error: String?): JsonObject = buildJsonObject {
         put("key", key)
         error?.let { put("error", it) }
+    }
+
+    fun pressed(key: String, action: String, url: String?): JsonObject = buildJsonObject {
+        put("key", key)
+        put("action", action)
+        url?.let { put("url", it) }
     }
 
     private fun action(action: NoteAction): JsonObject = buildJsonObject {

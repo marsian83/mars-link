@@ -1,6 +1,8 @@
 package com.marslinux.link.backends.mars.notify
 
 import android.app.NotificationManager
+import android.content.Intent
+import com.marslinux.link.backends.mars.OpenLink
 
 data class Seen(
     val ownApp: Boolean,
@@ -20,7 +22,7 @@ data class Choice(
     val firesSomething: Boolean,
 )
 
-data class Picked(val buttons: List<NoteAction>, val reply: NoteAction?)
+data class Picked(val buttons: List<NoteAction>, val screens: List<NoteAction>, val reply: NoteAction?)
 
 object NotifyRules {
     private const val MOST_BUTTONS = 3
@@ -48,15 +50,20 @@ object NotifyRules {
 
     fun quiet(importance: Int): Boolean = importance == NotificationManager.IMPORTANCE_LOW
 
-    fun pick(choices: List<Choice>): Picked {
+    fun pick(choices: List<Choice>, withScreens: Boolean): Picked {
         val usable = choices.filter { it.firesSomething && !it.suggested && it.label.isNotBlank() }
         val reply = usable.firstOrNull { it.takesText }
-        val buttons = usable
-            .filter { !it.takesText && !it.opensScreen }
+        val (screens, buttons) = usable
+            .filter { !it.takesText && (withScreens || !it.opensScreen) }
             .take(MOST_BUTTONS)
-            .map { NoteAction(it.index.toString(), it.label) }
-        return Picked(buttons, reply?.let { NoteAction(it.index.toString(), it.label) })
+            .partition { it.opensScreen }
+        return Picked(buttons.map(::noteAction), screens.map(::noteAction), reply?.let(::noteAction))
     }
+
+    fun webLink(action: String?, data: String?): String? =
+        data?.takeIf { action == Intent.ACTION_VIEW && OpenLink.host(it) != null }
+
+    private fun noteAction(choice: Choice) = NoteAction(choice.index.toString(), choice.label)
 
     fun label(title: CharSequence?): String {
         val clean = title?.toString().orEmpty().filter { !it.isISOControl() || it == '\n' }

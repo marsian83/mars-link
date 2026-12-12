@@ -39,7 +39,11 @@ object NoteReader {
         NotifyChoices.saw(context, posted.packageName, appName)
         if (!NotifyChoices.appOn(context, posted.packageName)) return null
         val secret = notification.visibility == Notification.VISIBILITY_SECRET || keptOffLockScreen(ranking)
-        val picked = if (secret) Picked(emptyList(), null) else NotifyRules.pick(choices(notification))
+        val picked = if (secret) {
+            Picked(emptyList(), emptyList(), null)
+        } else {
+            NotifyRules.pick(choices(notification), withScreens = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        }
         val alertsOnce = notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0
         return Note(
             key = posted.key,
@@ -49,6 +53,7 @@ object NoteReader {
             text = if (secret) context.getString(R.string.link_notify_hidden) else text,
             icon = PostingApps.icon(context, posted.packageName)?.hash,
             actions = picked.buttons,
+            screens = picked.screens,
             reply = picked.reply,
             chat = notification.category == Notification.CATEGORY_MESSAGE || MESSAGING_TEMPLATE in template,
             silent = NotifyRules.quiet(importance) || (update && alertsOnce),

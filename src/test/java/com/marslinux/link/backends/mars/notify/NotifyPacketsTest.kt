@@ -19,6 +19,7 @@ class NotifyPacketsTest {
         text = "See you at 5",
         icon = null,
         actions = listOf(NoteAction("0", "Mark as read")),
+        screens = emptyList(),
         reply = null,
         chat = true,
         silent = false,
@@ -32,6 +33,23 @@ class NotifyPacketsTest {
         assertEquals("Mark as read", body["actions"]!!.jsonArray[0].jsonObject["label"]!!.jsonPrimitive.content)
         assertFalse("icon" in body)
         assertFalse("reply" in body)
+        assertFalse("screens" in body)
+    }
+
+    @Test
+    fun buttonsThatOpenAScreenTravelInTheirOwnList() {
+        val body = NotifyPackets.posted(note.copy(screens = listOf(NoteAction("1", "Look ahead"))))
+        assertEquals(1, body["actions"]!!.jsonArray.size)
+        assertEquals("1", body["screens"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content)
+        assertNotEquals(note.content, note.copy(screens = listOf(NoteAction("1", "Look ahead"))).content)
+    }
+
+    @Test
+    fun aPressIsAnsweredWithItsLinkOrWithNone() {
+        val link = NotifyPackets.pressed(note.key, "1", "https://example.org/next")
+        assertEquals("https://example.org/next", link["url"]!!.jsonPrimitive.content)
+        assertEquals("1", link["action"]!!.jsonPrimitive.content)
+        assertFalse("url" in NotifyPackets.pressed(note.key, "1", null))
     }
 
     @Test

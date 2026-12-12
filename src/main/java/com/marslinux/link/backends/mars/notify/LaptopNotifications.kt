@@ -140,7 +140,12 @@ object LaptopNotifications {
     fun onPacket(laptop: String, packet: NetworkPacket) = work {
         if (laptop !in laptops) return@work
         when (packet.type) {
-            NotifyPackets.ACTION -> press(packet.getString("key", ""), packet.getString("action", ""), packet.getString("label", ""))
+            NotifyPackets.ACTION -> press(
+                laptop,
+                packet.getString("key", ""),
+                packet.getString("action", ""),
+                packet.getString("label", ""),
+            )
             NotifyPackets.REPLY -> reply(
                 laptop,
                 packet.getString("key", ""),
@@ -175,11 +180,27 @@ object LaptopNotifications {
 
     private fun sendNone(laptop: String) = send(laptop, NotifyPackets.ACTIVE, NotifyPackets.active(emptyList()))
 
-    private fun press(key: String, actionId: String, label: String) {
-        val action = action(key, actionId, label) ?: return
-        runCatching { fire(action.actionIntent, null, null) }
+    private fun press(laptop: String, key: String, actionId: String, label: String) {
+        val pressed = action(key, actionId, label)?.actionIntent ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && pressed.isActivity) {
+            val staysClosed = ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_DENIED)
+                .toBundle()
+            val read = PendingIntent.OnFinished { _, screen, _, _, _ ->
+                work { tellPressed(laptop, key, actionId, NotifyRules.webLink(screen?.action, screen?.dataString)) }
+            }
+            runCatching { pressed.send(listener, 0, null, read, null, null, staysClosed) }.onFailure {
+                Log.w(TAG, "a notification's screen could not be read", it)
+                tellPressed(laptop, key, actionId, null)
+            }
+            return
+        }
+        runCatching { fire(pressed, null, null) }
             .onFailure { Log.w(TAG, "a notification's action could not be fired", it) }
     }
+
+    private fun tellPressed(laptop: String, key: String, actionId: String, link: String?) =
+        send(laptop, NotifyPackets.PRESSED, NotifyPackets.pressed(key, actionId, link))
 
     private fun reply(laptop: String, key: String, actionId: String, label: String, text: String) {
         val listening = listener

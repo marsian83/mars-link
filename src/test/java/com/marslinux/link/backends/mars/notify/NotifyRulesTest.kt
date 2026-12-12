@@ -20,6 +20,15 @@ class NotifyRulesTest {
     private fun choice(index: Int, label: String) =
         Choice(index, label, takesText = false, opensScreen = false, suggested = false, firesSomething = true)
 
+    private val mixedChoices = listOf(
+        choice(0, "Open").copy(opensScreen = true),
+        choice(1, "Reply").copy(takesText = true),
+        choice(2, "Thanks!").copy(suggested = true),
+        choice(3, "Mark as read"),
+        choice(4, "Broken").copy(firesSomething = false),
+        choice(5, " "),
+    )
+
     @Test
     fun anOrdinaryMessageTravels() {
         assertTrue(NotifyRules.travels(message))
@@ -49,25 +58,46 @@ class NotifyRulesTest {
 
     @Test
     fun replyIsTheFirstTextActionAndScreensAndSuggestionsAreLeftOut() {
-        val picked = NotifyRules.pick(
-            listOf(
-                choice(0, "Open").copy(opensScreen = true),
-                choice(1, "Reply").copy(takesText = true),
-                choice(2, "Thanks!").copy(suggested = true),
-                choice(3, "Mark as read"),
-                choice(4, "Broken").copy(firesSomething = false),
-                choice(5, " "),
-            ),
-        )
+        val picked = NotifyRules.pick(mixedChoices, withScreens = false)
         assertEquals(NoteAction("1", "Reply"), picked.reply)
         assertEquals(listOf(NoteAction("3", "Mark as read")), picked.buttons)
+        assertTrue(picked.screens.isEmpty())
+    }
+
+    @Test
+    fun whereAScreenCanBeReadItsButtonTravelsApartFromTheOthers() {
+        val picked = NotifyRules.pick(mixedChoices, withScreens = true)
+        assertEquals(NoteAction("1", "Reply"), picked.reply)
+        assertEquals(listOf(NoteAction("3", "Mark as read")), picked.buttons)
+        assertEquals(listOf(NoteAction("0", "Open")), picked.screens)
     }
 
     @Test
     fun atMostThreeButtons() {
-        val picked = NotifyRules.pick((0..5).map { choice(it, "Action $it") })
+        val picked = NotifyRules.pick((0..5).map { choice(it, "Action $it") }, withScreens = false)
         assertEquals(3, picked.buttons.size)
         assertNull(picked.reply)
+    }
+
+    @Test
+    fun screensCountTowardsTheThreeButtons() {
+        val choices = (0..5).map { choice(it, "Action $it").copy(opensScreen = it % 2 == 0) }
+        val picked = NotifyRules.pick(choices, withScreens = true)
+        assertEquals(listOf("0", "2"), picked.screens.map(NoteAction::id))
+        assertEquals(listOf("1"), picked.buttons.map(NoteAction::id))
+    }
+
+    @Test
+    fun onlyAWebAddressToViewIsALinkTheLaptopCanOpen() {
+        val view = "android.intent.action.VIEW"
+        assertEquals("https://example.org/a?b=c#d", NotifyRules.webLink(view, "https://example.org/a?b=c#d"))
+        assertEquals("http://example.org", NotifyRules.webLink(view, "http://example.org"))
+        assertNull(NotifyRules.webLink(view, "geo:28.61,77.20?q=Somewhere"))
+        assertNull(NotifyRules.webLink(view, "content://org.example/notes/7"))
+        assertNull(NotifyRules.webLink(view, "https://"))
+        assertNull(NotifyRules.webLink(view, null))
+        assertNull(NotifyRules.webLink(null, "https://example.org"))
+        assertNull(NotifyRules.webLink("org.example.TRACK", "https://example.org/track"))
     }
 
     @Test

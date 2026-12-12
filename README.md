@@ -62,6 +62,9 @@ Then:
 
 It builds for 64-bit ARM phones running Android 11 or newer.
 
+Before sending a change, run `tools/check`: it runs the unit tests and Android lint, and fails on
+any code comment. [AGENTS.md](AGENTS.md) has the code rules and [CONTEXT.md](CONTEXT.md) the map.
+
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE). The Gradle wrapper is Apache-2.0, see [LICENSES](LICENSES).

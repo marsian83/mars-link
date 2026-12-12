@@ -6,6 +6,8 @@
 
 **The Android app that makes a phone or tablet part of a Mars computer.**
 
+[Mars](https://github.com/marsian83/mars) is a Linux desktop. The app works only with a computer running it.
+
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-f47a4d)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-3ddc84)
 
@@ -17,7 +19,7 @@ Part of [Mars](https://github.com/marsian83/mars) · Website at [getmars.dev](ht
 
 ## What it does
 
-- **Files.** Send files either way, from the phone's share sheet or by dropping them on the phone in the bar.
+- **Files.** Send files either way, from the phone's share sheet or by dropping them on the phone's icon in Mars's top bar.
 - **Clipboard.** Copy on one, paste on the other. Text and pictures both work, and copies a password manager marks as secret are never sent.
 - **Notifications.** The phone's notifications show on the computer, grouped by app.
 - **Music.** Whatever plays on the computer shows on the phone with its controls and album art.
@@ -48,9 +50,17 @@ The phone and the computer run the same Rust core. This repository is the Androi
 
 ## Building
 
-You need the Android SDK and NDK, Rust with [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), and a checkout of [Mars](https://github.com/marsian83/mars). Point `local.properties` at its `src/mars-link`:
+You need:
+
+- the Android SDK, with NDK `30.0.16248370`
+- Rust with the Android target and [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk):
+  `rustup target add aarch64-linux-android` and `cargo install cargo-ndk`
+- a checkout of [Mars](https://github.com/marsian83/mars), whose `src/mars-link` holds the Rust core
+
+Create `local.properties` in this folder:
 
 ```
+sdk.dir=/path/to/Android/Sdk
 marsLink.dir=/path/to/mars/src/mars-link
 ```
 
@@ -60,10 +70,17 @@ Then:
 ./gradlew assembleDebug
 ```
 
-It builds for 64-bit ARM phones running Android 11 or newer.
+Every build first compiles the Rust core, then the app. The APK is
+`build/outputs/apk/debug/mars-link-debug.apk`. It runs on 64-bit ARM devices with Android 11 or
+newer, so an x86 emulator won't start it.
+
+A debug build needs no key. A release build (`assembleRelease`) is signed, and needs
+`MARS_LINK_SIGNING` set to the folder that holds the release key.
 
 Before sending a change, run `tools/check`: it runs the unit tests and Android lint, and fails on
-any code comment. [AGENTS.md](AGENTS.md) has the code rules and [CONTEXT.md](CONTEXT.md) the map.
+any code comment, because the code rules allow none. It finds the SDK through `MARS_LINK_SDK`
+(default `~/Android/Sdk`). [AGENTS.md](AGENTS.md) has the code rules and [CONTEXT.md](CONTEXT.md)
+the map.
 
 ## License
 

@@ -52,6 +52,9 @@ android {
         versionCode = 1
         versionName = appVersion.getProperty("versionName")
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
     buildFeatures {
         compose = true
@@ -109,6 +112,7 @@ android {
             "GradleDependency",
             "AndroidGradlePluginVersion",
             "StaticFieldLeak",
+            "ChromeOsAbiSupport",
             "InlinedApi",
         )
     }
@@ -163,7 +167,10 @@ dependencies {
 
     ksp(libs.classindexksp)
 
-    implementation(libs.zxing.android.embedded)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.zxing.cpp)
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)

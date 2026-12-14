@@ -93,9 +93,6 @@ SPDX-License-Identifier: GPL-3.0-only
             android:taskAffinity=""
             android:theme="@style/Theme.Transparent" />
         <activity
-            android:name="com.journeyapps.barcodescanner.CaptureActivity"
-            tools:node="remove" />
-        <activity
             android:name="com.marslinux.link.ui.PairWithLaptopActivity"
             android:label="@string/link_pair"
             android:exported="true"

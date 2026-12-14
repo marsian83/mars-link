@@ -1,5 +1,11 @@
 package com.marslinux.link.ui.link
 
+import android.util.Size
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.view.CameraController
+import androidx.camera.view.LifecycleCameraController
+import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -20,41 +26,61 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.zxing.BarcodeFormat
-import com.journeyapps.barcodescanner.BarcodeCallback
-import com.journeyapps.barcodescanner.BarcodeView
-import com.journeyapps.barcodescanner.DefaultDecoderFactory
+import java.util.concurrent.Executors
+import zxingcpp.BarcodeReader
+
+private const val SCAN_ZOOM_RATIO = 2f
+private val ANALYSIS_SIZE = Size(1920, 1080)
 
 @Composable
 fun CameraScanner(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val owner = LocalLifecycleOwner.current
     val latest by rememberUpdatedState(onCode)
-    val view = remember {
-        BarcodeView(context).apply {
-            decoderFactory = DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
-            decodeContinuous(BarcodeCallback { result -> result.text?.let { latest(it) } })
+    val controller = remember {
+        LifecycleCameraController(context).apply {
+            setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
+            imageAnalysisResolutionSelector = ResolutionSelector.Builder()
+                .setResolutionStrategy(
+                    ResolutionStrategy(ANALYSIS_SIZE, ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER),
+                )
+                .build()
         }
     }
-    DisposableEffect(lifecycle, view) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> view.resume()
-                Lifecycle.Event.ON_PAUSE -> view.pause()
-                else -> Unit
-            }
+    DisposableEffect(owner, controller) {
+        val reader = BarcodeReader(
+            BarcodeReader.Options(formats = setOf(BarcodeReader.Format.QR_CODE), tryHarder = true, tryInvert = true),
+        )
+        val decoding = Executors.newSingleThreadExecutor()
+        val main = ContextCompat.getMainExecutor(context)
+        controller.setImageAnalysisAnalyzer(decoding) { image ->
+            val text = image.use { reader.read(it) }.firstNotNullOfOrNull { it.text }
+            if (text != null) main.execute { latest(text) }
         }
-        lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.resume()
+        var zoomedSinceStart = false
+        controller.zoomState.observe(owner) { state ->
+            if (zoomedSinceStart) return@observe
+            zoomedSinceStart = true
+            controller.setZoomRatio(SCAN_ZOOM_RATIO.coerceIn(state.minZoomRatio, state.maxZoomRatio))
+        }
+        val stops = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) zoomedSinceStart = false
+        }
+        owner.lifecycle.addObserver(stops)
+        controller.bindToLifecycle(owner)
         onDispose {
-            lifecycle.removeObserver(observer)
-            view.pause()
+            owner.lifecycle.removeObserver(stops)
+            controller.zoomState.removeObservers(owner)
+            controller.unbind()
+            controller.clearImageAnalysisAnalyzer()
+            decoding.shutdown()
         }
     }
-    AndroidView(factory = { view }, modifier = modifier)
+    AndroidView(factory = { PreviewView(it).apply { this.controller = controller } }, modifier = modifier)
 }
 
 @Composable

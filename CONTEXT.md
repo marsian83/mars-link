@@ -51,6 +51,19 @@ preferences file per laptop, named by its key) exists only so the inherited stac
 with the scanned code, and unpairing by `Core.ask("forget")`. The laptop never sends or reads a
 pairing packet, so there is no handshake on the Kotlin side.
 
+The code is read by `ui/link/Scanner.kt`: CameraX straight into zxing-cpp (open source, no Play
+services, nothing sent anywhere; ML Kit reads as well but is closed and reports usage to Google).
+- It starts at 2x zoom. Filling the scan corners at 1x puts the phone about 10 cm from the
+  screen, closer than many main lenses focus (large-sensor ones, as on Ultra phones, worst); at
+  2x the same fill is twice as far, where they focus. Pinch and tap-to-focus are PreviewView's
+  own. The zoom is set again after every stop, so coming back to the app scans the same way.
+- Frames are 1080p (the default 640x480 leaves too few pixels per module for a 57-module code),
+  and `tryInvert` is on: the laptop draws the code in theme colours, light on dark in a light
+  theme.
+- Only arm64 is packaged (`abiFilters`): `libmarslink.so` is built for nothing else, so a
+  device on another ABI could never run the app, and zxing-cpp's other three copies would only
+  add size.
+
 ## The inherited stack
 
 `Device`, `DeviceInfo`, `NetworkPacket`, `BaseLink`, `BaseLinkProvider`, `Plugin`,
@@ -91,6 +104,8 @@ work, and UI code uses coroutines. Three threads live for the whole process, one
 - `InlinedApi`: constants from newer Android (permission names, colour ids, audio device types)
   are compiled in as values and are harmless on Android 11, where the code that uses them is
   either behind a version check or gets "not granted" / "no such device".
+- `ChromeOsAbiSupport`: the core (`libmarslink.so`) is built for arm64 only, so an x86_64 build
+  could never run; only arm64 is packaged (see the scanner above).
 - `NewerVersionAvailable`, `GradleDependency`, `AndroidGradlePluginVersion`: they turn every
   upstream release into a failed check. Versions are raised on purpose, in
   `gradle/libs.versions.toml`.

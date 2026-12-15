@@ -22,6 +22,7 @@ data class Note(
     val chat: Boolean,
     val silent: Boolean,
     val clearable: Boolean,
+    val opens: Boolean = false,
     val posted: Long = 0,
 ) {
     val content: Note
@@ -41,6 +42,8 @@ object NotifyPackets {
     const val ICON_ASK = "mars.notification.icon.ask"
     const val RESEND = "mars.notification.resend"
 
+    const val TAP = "tap"
+
     val OUTGOING = setOf(POSTED, REMOVED, ACTIVE, ICON, REPLIED, PRESSED)
     val INCOMING = setOf(ACTION, REPLY, DISMISS, ICON_ASK, RESEND)
 
@@ -54,6 +57,7 @@ object NotifyPackets {
         put("actions", buildJsonArray { note.actions.forEach { add(action(it)) } })
         if (note.screens.isNotEmpty()) put("screens", buildJsonArray { note.screens.forEach { add(action(it)) } })
         note.reply?.let { put("reply", action(it)) }
+        if (note.opens) put("opens", true)
         put("chat", note.chat)
         put("silent", note.silent)
         put("clearable", note.clearable)

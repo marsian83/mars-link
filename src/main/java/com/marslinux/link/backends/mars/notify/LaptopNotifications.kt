@@ -181,7 +181,7 @@ object LaptopNotifications {
     private fun sendNone(laptop: String) = send(laptop, NotifyPackets.ACTIVE, NotifyPackets.active(emptyList()))
 
     private fun press(laptop: String, key: String, actionId: String, label: String) {
-        val pressed = action(key, actionId, label)?.actionIntent ?: return
+        val pressed = (if (actionId == NotifyPackets.TAP) tapped(key) else action(key, actionId, label)?.actionIntent) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && pressed.isActivity) {
             val staysClosed = ActivityOptions.makeBasic()
                 .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_DENIED)
@@ -243,6 +243,10 @@ object LaptopNotifications {
         val png = listener?.let { PostingApps.icon(it, app) }?.takeIf { it.hash == hash }?.png
         send(laptop, NotifyPackets.ICON, NotifyPackets.icon(app, hash, png?.let { Base64.encodeToString(it, Base64.NO_WRAP) }))
     }
+
+    private fun tapped(key: String): PendingIntent? =
+        listener?.let { find(it, key) }?.notification?.contentIntent
+            ?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && it.isActivity }
 
     private fun action(key: String, actionId: String, label: String): Notification.Action? {
         val listening = listener ?: return null

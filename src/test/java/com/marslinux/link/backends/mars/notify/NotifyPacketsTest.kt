@@ -34,6 +34,14 @@ class NotifyPacketsTest {
         assertFalse("icon" in body)
         assertFalse("reply" in body)
         assertFalse("screens" in body)
+        assertFalse("opens" in body)
+    }
+
+    @Test
+    fun aNoteWhoseTapOpensAScreenSaysSo() {
+        val opens = note.copy(opens = true)
+        assertEquals("true", NotifyPackets.posted(opens)["opens"]!!.jsonPrimitive.content)
+        assertNotEquals(note.content, opens.content)
     }
 
     @Test

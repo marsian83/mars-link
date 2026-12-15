@@ -58,6 +58,8 @@ object NoteReader {
             chat = notification.category == Notification.CATEGORY_MESSAGE || MESSAGING_TEMPLATE in template,
             silent = NotifyRules.quiet(importance) || (update && alertsOnce),
             clearable = posted.isClearable,
+            opens = !secret && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                notification.contentIntent?.isActivity == true,
             posted = posted.postTime,
         )
     }

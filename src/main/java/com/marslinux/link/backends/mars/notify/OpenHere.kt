@@ -16,13 +16,16 @@ import androidx.core.content.getSystemService
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 object OpenHere {
     private const val TAG = "MarsLink/OpenHere"
+    private val DECLINED = setOf(CompanionDeviceManager.RESULT_USER_REJECTED, CompanionDeviceManager.RESULT_CANCELED)
 
     fun granted(context: Context): Boolean =
         context.getSystemService<CompanionDeviceManager>()?.myAssociations?.isNotEmpty() == true
 
-    fun ask(context: Context, presence: String, prompt: (IntentSender) -> Unit, answered: (Boolean) -> Unit) {
-        val companions = context.getSystemService<CompanionDeviceManager>() ?: return answered(false)
-        val marker = runCatching { ParcelUuid.fromString(presence) }.getOrNull() ?: return answered(false)
+    enum class Asked { ALLOWED, DECLINED, NOT_FOUND }
+
+    fun ask(context: Context, presence: String, prompt: (IntentSender) -> Unit, answered: (Asked) -> Unit) {
+        val companions = context.getSystemService<CompanionDeviceManager>() ?: return answered(Asked.NOT_FOUND)
+        val marker = runCatching { ParcelUuid.fromString(presence) }.getOrNull() ?: return answered(Asked.NOT_FOUND)
         val laptop = BluetoothLeDeviceFilter.Builder()
             .setScanFilter(ScanFilter.Builder().setServiceUuid(marker).build())
             .build()
@@ -30,11 +33,16 @@ object OpenHere {
         companions.associate(request, context.mainExecutor, object : CompanionDeviceManager.Callback() {
             override fun onAssociationPending(intentSender: IntentSender) = prompt(intentSender)
 
-            override fun onAssociationCreated(associationInfo: AssociationInfo) = answered(true)
+            override fun onAssociationCreated(associationInfo: AssociationInfo) = answered(Asked.ALLOWED)
 
             override fun onFailure(error: CharSequence?) {
                 Log.i(TAG, "no companion: $error")
-                answered(false)
+                answered(Asked.NOT_FOUND)
+            }
+
+            override fun onFailure(errorCode: Int, error: CharSequence?) {
+                Log.i(TAG, "no companion: $errorCode $error")
+                answered(if (errorCode in DECLINED) Asked.DECLINED else Asked.NOT_FOUND)
             }
         })
     }

@@ -35,14 +35,16 @@ private fun OpensHereSwitch(laptop: Laptop) {
     }
     var asking by remember(laptop.key) { mutableStateOf(false) }
     var trouble by remember(laptop.key) { mutableStateOf<Int?>(null) }
-    val answered = { allowed: Boolean ->
-        asking = false
-        on = allowed
-        NotifyChoices.setOpensFrom(context, laptop.key, allowed)
-        trouble = if (allowed) null else R.string.link_can_open_not_found
+    val answered = { asked: OpenHere.Asked ->
+        if (asking) {
+            asking = false
+            on = asked == OpenHere.Asked.ALLOWED
+            NotifyChoices.setOpensFrom(context, laptop.key, on)
+            trouble = if (asked == OpenHere.Asked.NOT_FOUND) R.string.link_can_open_not_found else null
+        }
     }
     val prompt = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (result.resultCode != Activity.RESULT_OK && asking) answered(false)
+        if (result.resultCode != Activity.RESULT_OK) answered(OpenHere.Asked.DECLINED)
     }
     val flip = flip@{ now: Boolean ->
         if (!now) {
@@ -53,8 +55,8 @@ private fun OpensHereSwitch(laptop: Laptop) {
         }
         trouble = whyNot(laptop)
         if (trouble != null || asking) return@flip
-        if (OpenHere.granted(context)) return@flip answered(true)
         asking = true
+        if (OpenHere.granted(context)) return@flip answered(OpenHere.Asked.ALLOWED)
         LaptopNotifications.askToShowMarker(laptop.key)
         OpenHere.ask(context, laptop.presence, { prompt.launch(IntentSenderRequest.Builder(it).build()) }, answered)
     }
@@ -62,7 +64,6 @@ private fun OpensHereSwitch(laptop: Laptop) {
         title = stringResource(R.string.link_can_open),
         subtitle = trouble?.let { stringResource(it, laptop.name) } ?: stringResource(R.string.link_can_open_why, laptop.name),
         wrap = true,
-        divider = true,
         onClick = { flip(!on) },
     ) {
         LinkSwitch(checked = on, onCheckedChange = flip)

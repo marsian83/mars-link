@@ -106,6 +106,9 @@ object BluetoothHid : InputManager.InputDeviceListener {
 
     fun laptopAddresses(): Set<String> = peers.values.map { it.address }.filter(String::isNotEmpty).toSet()
 
+    fun bondedAddress(laptop: String): String? =
+        peers[laptop]?.takeIf { it.address.isNotEmpty() && permitted() }?.let { bonded(it)?.address }
+
     private fun permitted(): Boolean = listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
         .all { ContextCompat.checkSelfPermission(app, it) == PackageManager.PERMISSION_GRANTED }
 

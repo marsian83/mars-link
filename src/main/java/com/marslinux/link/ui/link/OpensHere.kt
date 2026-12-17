@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.marslinux.link.R
+import com.marslinux.link.backends.mars.BluetoothHid
 import com.marslinux.link.backends.mars.Laptop
 import com.marslinux.link.backends.mars.notify.LaptopNotifications
 import com.marslinux.link.backends.mars.notify.NotifyChoices
@@ -44,7 +45,7 @@ private fun OpensHereSwitch(laptop: Laptop) {
         }
     }
     val prompt = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (result.resultCode != Activity.RESULT_OK) answered(OpenHere.Asked.DECLINED)
+        if (result.resultCode != Activity.RESULT_OK) answered(OpenHere.Asked.CLOSED)
     }
     val flip = flip@{ now: Boolean ->
         if (!now) {
@@ -58,7 +59,7 @@ private fun OpensHereSwitch(laptop: Laptop) {
         asking = true
         if (OpenHere.granted(context)) return@flip answered(OpenHere.Asked.ALLOWED)
         LaptopNotifications.askToShowMarker(laptop.key)
-        OpenHere.ask(context, laptop.presence, { prompt.launch(IntentSenderRequest.Builder(it).build()) }, answered)
+        OpenHere.ask(context, laptop.presence, BluetoothHid.bondedAddress(laptop.key), { prompt.launch(IntentSenderRequest.Builder(it).build()) }, answered)
     }
     ListRow(
         title = stringResource(R.string.link_can_open),

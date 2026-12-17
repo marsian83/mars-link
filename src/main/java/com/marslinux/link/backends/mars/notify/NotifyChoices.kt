@@ -11,6 +11,7 @@ object NotifyChoices {
     private const val ON = "on"
     private const val APPS = "apps"
     private const val APP_PREFIX = "app:"
+    private const val OPENS_PREFIX = "opens:"
     private const val MOST_APPS = 300
 
     private var known: JSONObject? = null
@@ -24,6 +25,15 @@ object NotifyChoices {
 
     fun setAppOn(context: Context, app: String, on: Boolean) =
         preferences(context).edit { putBoolean(APP_PREFIX + app, on) }
+
+    fun opensFrom(context: Context, laptop: String): Boolean =
+        preferences(context).getBoolean(OPENS_PREFIX + laptop, false)
+
+    fun setOpensFrom(context: Context, laptop: String, on: Boolean) =
+        preferences(context).edit { if (on) putBoolean(OPENS_PREFIX + laptop, true) else remove(OPENS_PREFIX + laptop) }
+
+    fun opensFromAny(context: Context): Boolean =
+        preferences(context).all.any { (name, on) -> name.startsWith(OPENS_PREFIX) && on == true }
 
     fun apps(context: Context): List<PostingApp> {
         val seen = seen(context)

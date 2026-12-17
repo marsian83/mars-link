@@ -125,6 +125,11 @@ SPDX-License-Identifier: GPL-3.0-only
     <string name="link_can_clipboard">Clipboard</string>
     <string name="link_can_clipboard_why">Copy on one, paste on the other</string>
     <string name="link_can_music">Music controls</string>
+    <string name="link_can_open">Open notifications here</string>
+    <string name="link_can_open_why">Clicking one on %1$s opens it on this device while it\'s unlocked. Android asks once to let mars-link work with %1$s.</string>
+    <string name="link_can_open_not_linked">Link to %1$s first, then turn this on.</string>
+    <string name="link_can_open_update">Update Mars on %1$s first.</string>
+    <string name="link_can_open_not_found">%1$s wasn\'t found. Keep it close, with Bluetooth on, and try again.</string>
     <string name="link_can_music_why">%1$s\'s music with your notifications and on the lock screen</string>
     <string name="link_clipboard_picture">Picture</string>
     <string name="link_pair_another">Pair another laptop</string>

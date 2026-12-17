@@ -1,6 +1,7 @@
 package com.marslinux.link.backends.mars.notify
 
 import android.app.ActivityOptions
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.RemoteInput
@@ -8,14 +9,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 import android.util.Base64
 import android.util.Log
+import androidx.core.content.getSystemService
 import kotlinx.serialization.json.JsonObject
 import com.marslinux.link.NetworkPacket
 import com.marslinux.link.backends.mars.Core
 import com.marslinux.link.backends.mars.packetText
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -31,6 +35,7 @@ object LaptopNotifications {
 
     private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "mars-link notifications") }
     private val laptops = LinkedHashSet<String>()
+    private val showMarker: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val owed = HashSet<String>()
     private val sent = HashMap<String, Sent>()
     private var listener: NotificationsListener? = null
@@ -43,6 +48,7 @@ object LaptopNotifications {
     }
 
     fun laptopAnswered(laptop: String, incoming: Set<String>?) = work {
+        if (incoming?.contains(NotifyPackets.MARKER_SHOW) == true) showMarker.add(laptop) else showMarker.remove(laptop)
         if (incoming?.contains(NotifyPackets.POSTED) != true) {
             leave(laptop)
             return@work
@@ -62,7 +68,21 @@ object LaptopNotifications {
 
     fun linkEnded(laptop: String) = work { leave(laptop) }
 
+    fun showsMarker(laptop: String): Boolean = laptop in showMarker
+
+    fun askToShowMarker(laptop: String) = work {
+        if (laptop in showMarker) send(laptop, NotifyPackets.MARKER_SHOW, NotifyPackets.markerShow())
+    }
+
+    fun stopOpening(context: Context, laptop: String) {
+        NotifyChoices.setOpensFrom(context, laptop, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !NotifyChoices.opensFromAny(context)) {
+            runCatching { OpenHere.letGo(context) }.onFailure { Log.w(TAG, "the companion could not be let go", it) }
+        }
+    }
+
     private fun leave(laptop: String) {
+        showMarker.remove(laptop)
         if (!laptops.remove(laptop) || laptops.isNotEmpty()) return
         worker.schedule({ rest() }, REST_AFTER_SECONDS, TimeUnit.SECONDS)
     }
@@ -187,11 +207,11 @@ object LaptopNotifications {
                 .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_DENIED)
                 .toBundle()
             val read = PendingIntent.OnFinished { _, screen, _, _, _ ->
-                work { tellPressed(laptop, key, actionId, NotifyRules.laptopLink(screen?.action, screen?.dataString)) }
+                work { screenRead(laptop, key, actionId, pressed, NotifyRules.laptopLink(screen?.action, screen?.dataString)) }
             }
             runCatching { pressed.send(listener, 0, null, read, null, null, staysClosed) }.onFailure {
                 Log.w(TAG, "a notification's screen could not be read", it)
-                tellPressed(laptop, key, actionId, null)
+                tellPressed(laptop, key, actionId, Pressed.OnlyHere)
             }
             return
         }
@@ -199,8 +219,33 @@ object LaptopNotifications {
             .onFailure { Log.w(TAG, "a notification's action could not be fired", it) }
     }
 
-    private fun tellPressed(laptop: String, key: String, actionId: String, link: String?) =
-        send(laptop, NotifyPackets.PRESSED, NotifyPackets.pressed(key, actionId, link))
+    private fun screenRead(laptop: String, key: String, actionId: String, pressed: PendingIntent, link: String?) {
+        val outcome = when {
+            link != null -> Pressed.Link(link)
+            !opensHere(laptop) -> Pressed.OnlyHere
+            !inUse() -> Pressed.Locked
+            else -> runCatching { fire(pressed, null, null) }
+                .onFailure { Log.i(TAG, "a notification's screen could not be opened: ${it.javaClass.simpleName}") }
+                .fold({ Pressed.Opened }, { Pressed.OnlyHere })
+        }
+        tellPressed(laptop, key, actionId, outcome)
+    }
+
+    private fun opensHere(laptop: String): Boolean {
+        val context = app ?: return false
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && laptop in showMarker &&
+            NotifyChoices.opensFrom(context, laptop) && OpenHere.granted(context)
+    }
+
+    private fun inUse(): Boolean {
+        val context = app ?: return false
+        val locked = context.getSystemService<KeyguardManager>()?.isDeviceLocked != false
+        val awake = context.getSystemService<PowerManager>()?.isInteractive == true
+        return awake && !locked
+    }
+
+    private fun tellPressed(laptop: String, key: String, actionId: String, outcome: Pressed) =
+        send(laptop, NotifyPackets.PRESSED, NotifyPackets.pressed(key, actionId, outcome))
 
     private fun reply(laptop: String, key: String, actionId: String, label: String, text: String) {
         val listening = listener

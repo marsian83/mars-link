@@ -44,6 +44,7 @@ import com.marslinux.link.backends.mars.Laptop
 import com.marslinux.link.backends.mars.Reach
 import com.marslinux.link.backends.mars.UpdateCheck
 import com.marslinux.link.backends.mars.clipboard.ClipSync
+import com.marslinux.link.backends.mars.notify.LaptopNotifications
 import com.marslinux.link.helpers.ThreadHelper
 import com.marslinux.link.plugins.Plugin
 import com.marslinux.link.plugins.mpris.MprisPlugin
@@ -86,6 +87,7 @@ class LinkSettingsActivity : ComponentActivity() {
                     updateCheck = AppUpdates.checked.collectAsState().value,
                     onCheckUpdates = ::checkUpdates,
                     notifications = { NotificationsOnLaptop() },
+                    opens = { OpensHere(it) },
                     onAbout = { startActivity(Intent(this, AboutActivity::class.java)) },
                 )
             }
@@ -105,6 +107,7 @@ class LinkSettingsActivity : ComponentActivity() {
     private fun unpair(laptop: Laptop) {
         val app = applicationContext
         Laptops.forget(app, laptop.key)
+        LaptopNotifications.stopOpening(app, laptop.key)
         val device = LinkApp.getInstance().getDevice(laptop.key)
         if (device != null) {
             device.unpair()
@@ -137,6 +140,7 @@ fun SettingsScreen(
     updateCheck: UpdateCheck = UpdateCheck.IDLE,
     onCheckUpdates: () -> Unit = {},
     notifications: @Composable () -> Unit = {},
+    opens: @Composable (Laptop) -> Unit = {},
     onAbout: () -> Unit = {},
 ) {
     var unpairing by remember { mutableStateOf(asking) }
@@ -147,7 +151,7 @@ fun SettingsScreen(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                laptops.forEach { laptop -> LaptopSettings(laptop, switches, pairedAt(laptop)) }
+                laptops.forEach { laptop -> LaptopSettings(laptop, switches, pairedAt(laptop), opens) }
                 notifications()
                 onAllowUpdates?.let { allow ->
                     LinkCard {
@@ -218,7 +222,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun LaptopSettings(laptop: Laptop, switches: Switches, pairedAt: Long?) {
+private fun LaptopSettings(laptop: Laptop, switches: Switches, pairedAt: Long?, opens: @Composable (Laptop) -> Unit) {
     val context = LocalContext.current
     val how = linkedText(laptop)
     LinkCard {
@@ -244,6 +248,7 @@ private fun LaptopSettings(laptop: Laptop, switches: Switches, pairedAt: Long?) 
             stringResource(R.string.link_can_music_why, laptop.name),
             false,
         )
+        opens(laptop)
     }
 }
 

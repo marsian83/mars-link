@@ -54,10 +54,19 @@ class NotifyPacketsTest {
 
     @Test
     fun aPressIsAnsweredWithItsLinkOrWithNone() {
-        val link = NotifyPackets.pressed(note.key, "1", "https://example.org/next")
+        val link = NotifyPackets.pressed(note.key, "1", Pressed.Link("https://example.org/next"))
         assertEquals("https://example.org/next", link["url"]!!.jsonPrimitive.content)
         assertEquals("1", link["action"]!!.jsonPrimitive.content)
-        assertFalse("url" in NotifyPackets.pressed(note.key, "1", null))
+        assertEquals(setOf("key", "action"), NotifyPackets.pressed(note.key, "1", Pressed.OnlyHere).keys)
+    }
+
+    @Test
+    fun aPressSaysWhetherItOpenedHereOrWaitsForTheDeviceToBeUnlocked() {
+        val opened = NotifyPackets.pressed(note.key, "tap", Pressed.Opened)
+        val locked = NotifyPackets.pressed(note.key, "tap", Pressed.Locked)
+        assertEquals(setOf("key", "action", "opened"), opened.keys)
+        assertEquals("true", opened["opened"]!!.jsonPrimitive.content)
+        assertEquals(setOf("key", "action", "locked"), locked.keys)
     }
 
     @Test

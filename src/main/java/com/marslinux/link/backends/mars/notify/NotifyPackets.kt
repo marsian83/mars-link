@@ -9,6 +9,13 @@ import kotlinx.serialization.json.put
 
 data class NoteAction(val id: String, val label: String)
 
+sealed interface Pressed {
+    data class Link(val url: String) : Pressed
+    data object Opened : Pressed
+    data object Locked : Pressed
+    data object OnlyHere : Pressed
+}
+
 data class Note(
     val key: String,
     val app: String,
@@ -41,10 +48,11 @@ object NotifyPackets {
     const val DISMISS = "mars.notification.dismiss"
     const val ICON_ASK = "mars.notification.icon.ask"
     const val RESEND = "mars.notification.resend"
+    const val MARKER_SHOW = "mars.marker.show"
 
     const val TAP = "tap"
 
-    val OUTGOING = setOf(POSTED, REMOVED, ACTIVE, ICON, REPLIED, PRESSED)
+    val OUTGOING = setOf(POSTED, REMOVED, ACTIVE, ICON, REPLIED, PRESSED, MARKER_SHOW)
     val INCOMING = setOf(ACTION, REPLY, DISMISS, ICON_ASK, RESEND)
 
     fun posted(note: Note): JsonObject = buildJsonObject {
@@ -64,6 +72,8 @@ object NotifyPackets {
         put("posted", note.posted)
     }
 
+    fun markerShow(): JsonObject = buildJsonObject {}
+
     fun removed(key: String): JsonObject = buildJsonObject { put("key", key) }
 
     fun active(keys: Collection<String>): JsonObject =
@@ -80,10 +90,15 @@ object NotifyPackets {
         error?.let { put("error", it) }
     }
 
-    fun pressed(key: String, action: String, url: String?): JsonObject = buildJsonObject {
+    fun pressed(key: String, action: String, outcome: Pressed): JsonObject = buildJsonObject {
         put("key", key)
         put("action", action)
-        url?.let { put("url", it) }
+        when (outcome) {
+            is Pressed.Link -> put("url", outcome.url)
+            Pressed.Opened -> put("opened", true)
+            Pressed.Locked -> put("locked", true)
+            Pressed.OnlyHere -> Unit
+        }
     }
 
     private fun action(action: NoteAction): JsonObject = buildJsonObject {

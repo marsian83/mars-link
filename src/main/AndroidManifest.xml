@@ -21,6 +21,9 @@ SPDX-License-Identifier: GPL-3.0-only
         android:required="false" />
     <uses-feature android:name="android.hardware.camera"
         android:required="false" />
+    <uses-feature
+        android:name="android.software.companion_device_setup"
+        android:required="false" />
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />

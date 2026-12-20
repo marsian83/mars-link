@@ -40,6 +40,8 @@ class NetworkPacketTest {
         Assert.assertTrue(np2.getBoolean("testing"))
         Assert.assertFalse(np2.getBoolean("not_testing"))
         Assert.assertTrue(np2.getBoolean("not_testing", true))
+        Assert.assertEquals(true, np2.getBooleanOrNull("testing"))
+        Assert.assertNull(np2.getBooleanOrNull("not_testing"))
     }
 
     @Test

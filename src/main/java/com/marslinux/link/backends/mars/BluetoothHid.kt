@@ -14,6 +14,7 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.companion.CompanionDeviceManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -60,8 +61,16 @@ object BluetoothHid : InputManager.InputDeviceListener {
     private const val HEX = 16
     private const val PRESENCE_RESERVE = 2
     private const val GATE_SLACK_MS = 1_000L
+    private const val UNPAIR_LIMIT_MS = 10_000L
 
-    private class Peer(val key: String, val address: String, val alias: String, val token: ByteArray)
+    private class Peer(
+        val key: String,
+        val address: String,
+        val alias: String,
+        val token: ByteArray,
+        val heldByLaptop: Boolean?,
+        val laptopAwaitsAClaim: Boolean?,
+    )
 
     private class Bonding(val key: String) {
         @Volatile
@@ -73,6 +82,10 @@ object BluetoothHid : InputManager.InputDeviceListener {
     private val claimers = ConcurrentHashMap<String, Claimer>()
     private val told = ConcurrentHashMap<String, String>()
     private val relaxing = ConcurrentHashMap<String, Runnable>()
+    private val renewed = ConcurrentHashMap.newKeySet<String>()
+    private val byHand = ConcurrentHashMap.newKeySet<String>()
+    private val unpairing = ConcurrentHashMap<String, Runnable>()
+    private val keyboards = ConcurrentHashMap<String, LaptopKeyboard.Seen>()
     private val main = Handler(Looper.getMainLooper())
 
     @Volatile
@@ -88,6 +101,8 @@ object BluetoothHid : InputManager.InputDeviceListener {
         val events = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_PAIRING_REQUEST)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(LaptopKeyboard.CHANGED)
         }
         ContextCompat.registerReceiver(app, bonds, events, ContextCompat.RECEIVER_EXPORTED)
         app.getSystemService<InputManager>()?.registerInputDeviceListener(this, main)
@@ -123,21 +138,80 @@ object BluetoothHid : InputManager.InputDeviceListener {
             return
         }
         val bytes = token.chunked(2).map { it.toInt(HEX).toByte() }.toByteArray()
-        val peer = Peer(laptop, address, packet.getString("alias", ""), bytes)
+        val peer = Peer(
+            laptop,
+            address,
+            packet.getString("alias", ""),
+            bytes,
+            packet.getBooleanOrNull("bonded"),
+            packet.getBooleanOrNull("unclaimed"),
+        )
         peers[laptop] = peer
         told.remove(laptop)
-        if (!permitted() || peer.address.isEmpty()) {
-            tellState(laptop)
-            return
-        }
+        renewed.remove(laptop)
         val ask = packet.getBoolean("ask", false)
         if (ask) forgetDeclined(laptop)
+        settleBond(peer, ask)
+        tellState(laptop)
+    }
+
+    @WorkerThread
+    private fun settleBond(peer: Peer, ask: Boolean) {
+        if (!permitted() || peer.address.isEmpty() || adapter()?.state != BluetoothAdapter.STATE_ON) return
         val device = bonded(peer)
         when {
-            device != null -> claim(peer, device)
-            ask || !declined(laptop) -> bond(peer)
+            device == null -> if (ask || !declined(peer.key)) bond(peer)
+            !old(peer, held = true) -> claim(peer, device)
+            else -> {
+                claimers[peer.key]?.let(::retire)
+                if (ask) unpair(peer)
+            }
         }
-        tellState(laptop)
+    }
+
+    private fun bluetoothOn() {
+        ThreadHelper.runOnNewThread {
+            peers.values.forEach { settleBond(it, ask = false) }
+            peers.keys.forEach(::tellState)
+        }
+    }
+
+    private fun old(peer: Peer, held: Boolean): Boolean =
+        peer.key !in renewed && LaptopBond.old(held, peer.heldByLaptop, peer.laptopAwaitsAClaim)
+
+    private fun association(peer: Peer): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return null
+        val companions = app.getSystemService<CompanionDeviceManager>() ?: return null
+        return companions.myAssociations
+            .firstOrNull { it.deviceMacAddress?.toString().equals(peer.address, ignoreCase = true) }
+            ?.id
+    }
+
+    @WorkerThread
+    private fun unpair(peer: Peer) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
+        val association = association(peer) ?: return
+        val gaveUp = object : Runnable {
+            override fun run() {
+                if (unpairing.remove(peer.key, this)) notRemoved(peer.key, "took too long")
+            }
+        }
+        if (unpairing.putIfAbsent(peer.key, gaveUp) != null) return
+        main.postDelayed(gaveUp, UNPAIR_LIMIT_MS)
+        val started = runCatching { app.getSystemService<CompanionDeviceManager>()?.removeBond(association) == true }
+            .getOrDefault(false)
+        if (started) {
+            LinkLog.add("bluetooth", "old pairing: removal started")
+            return
+        }
+        main.removeCallbacks(gaveUp)
+        if (unpairing.remove(peer.key, gaveUp)) notRemoved(peer.key, "was refused")
+    }
+
+    private fun notRemoved(laptop: String, why: String) {
+        LinkLog.add("bluetooth", "old pairing: removal $why")
+        byHand.add(laptop)
+        ThreadHelper.runOnNewThread { tellState(laptop) }
     }
 
     private fun bonded(peer: Peer): BluetoothDevice? =
@@ -214,15 +288,51 @@ object BluetoothHid : InputManager.InputDeviceListener {
 
     private val bonds = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == BluetoothAdapter.ACTION_STATE_CHANGED) {
+                when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                    BluetoothAdapter.STATE_OFF -> {
+                        keyboards.clear()
+                        inputChanged()
+                    }
+                    BluetoothAdapter.STATE_ON -> bluetoothOn()
+                }
+                return
+            }
             val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                 ?: return
-            val asked = bonding ?: return
-            if (!device.address.equals(asked.address, ignoreCase = true)) return
+            val asked = bonding?.takeIf { device.address.equals(it.address, ignoreCase = true) }
+            val there = peers.values.filter { it.address.equals(device.address, ignoreCase = true) }
             when (intent.action) {
-                BluetoothDevice.ACTION_PAIRING_REQUEST -> passkey(asked, intent)
-                BluetoothDevice.ACTION_BOND_STATE_CHANGED -> bondChanged(asked, device, intent)
+                BluetoothDevice.ACTION_PAIRING_REQUEST -> asked?.let { passkey(it, intent) }
+                BluetoothDevice.ACTION_BOND_STATE_CHANGED ->
+                    if (asked != null) bondChanged(asked, device, intent) else there.forEach { bondChangedElsewhere(it, intent) }
+                LaptopKeyboard.CHANGED -> there.forEach { keyboardChanged(it, intent) }
             }
         }
+    }
+
+    private fun bondChangedElsewhere(peer: Peer, intent: Intent) {
+        val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+        if (state == BluetoothDevice.BOND_BONDING) return
+        val replacing = state == BluetoothDevice.BOND_NONE && unpairing.remove(peer.key)?.also(main::removeCallbacks) != null
+        bondStartsOver(peer.key)
+        ThreadHelper.runOnNewThread {
+            if (replacing) bondIfStillWanted(peer)
+            tellState(peer.key)
+        }
+    }
+
+    private fun bondStartsOver(laptop: String) {
+        renewed.add(laptop)
+        byHand.remove(laptop)
+        keyboards.remove(laptop)
+    }
+
+    private fun keyboardChanged(peer: Peer, intent: Intent) {
+        val seen = LaptopKeyboard.seen(intent) ?: return
+        keyboards[peer.key] = seen
+        LinkLog.add("bluetooth", "keyboard and mouse ${seen.state} ${seen.transport}".trimEnd())
+        ThreadHelper.runOnNewThread { tellState(peer.key) }
     }
 
     private fun passkey(asked: Bonding, intent: Intent) {
@@ -238,6 +348,7 @@ object BluetoothHid : InputManager.InputDeviceListener {
             state == BluetoothDevice.BOND_BONDED -> {
                 endBonding(asked, failed = false)
                 Log.i(TAG, "bonded with the laptop")
+                bondStartsOver(asked.key)
                 ThreadHelper.runOnNewThread {
                     peers[asked.key]?.let { settle(it, device) }
                     tellState(asked.key)
@@ -262,13 +373,17 @@ object BluetoothHid : InputManager.InputDeviceListener {
     @WorkerThread
     private fun prune() {
         val known = runCatching { Core.laptops().map(Laptop::key).toSet() }.getOrNull() ?: return
-        (peers.keys + claimers.keys + told.keys + relaxing.keys).filter { it !in known }.forEach(::forget)
+        (peers.keys + claimers.keys + told.keys + relaxing.keys + keyboards.keys).filter { it !in known }.forEach(::forget)
     }
 
     private fun forget(laptop: String) {
         peers.remove(laptop)
         told.remove(laptop)
         relaxing.remove(laptop)?.let(main::removeCallbacks)
+        unpairing.remove(laptop)?.let(main::removeCallbacks)
+        renewed.remove(laptop)
+        byHand.remove(laptop)
+        keyboards.remove(laptop)
         claimers[laptop]?.let(::retire)
         bonding?.takeIf { it.key == laptop }?.let { endBonding(it, failed = true) }
         forgetDeclined(laptop)
@@ -487,9 +602,14 @@ object BluetoothHid : InputManager.InputDeviceListener {
     @WorkerThread
     private fun tellState(laptop: String) {
         val peer = peers[laptop] ?: return
-        val body = JSONObject()
-            .put("bonded", permitted() && bonded(peer) != null)
-            .put("input", inputSeen(peer))
+        val body = JSONObject().put("input", inputSeen(peer))
+        if (permitted() && adapter()?.state == BluetoothAdapter.STATE_ON) {
+            val bonded = bonded(peer) != null
+            val stale = old(peer, bonded)
+            body.put("bonded", bonded).put("old", stale)
+            if (stale) body.put("removable", laptop !in byHand && association(peer) != null)
+        }
+        keyboards[laptop]?.let { body.put("keyboard", it.state).put("transport", it.transport) }
         val text = body.toString()
         if (told.put(laptop, text) == text) return
         send(laptop, STATE, body)

@@ -94,13 +94,17 @@ class NetworkPacket private constructor(
         return getBoolean(key, false)
     }
 
-    fun getBoolean(key: String, defaultValue: Boolean): Boolean {
-        val content = primitive(key)?.content ?: return defaultValue
+    fun getBooleanOrNull(key: String): Boolean? {
+        val content = primitive(key)?.content ?: return null
         return when {
             content.equals("true", ignoreCase = true) -> true
             content.equals("false", ignoreCase = true) -> false
-            else -> defaultValue
+            else -> null
         }
+    }
+
+    fun getBoolean(key: String, defaultValue: Boolean): Boolean {
+        return getBooleanOrNull(key) ?: defaultValue
     }
 
     operator fun set(key: String, value: Boolean) {

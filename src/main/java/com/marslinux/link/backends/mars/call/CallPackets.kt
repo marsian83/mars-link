@@ -8,7 +8,7 @@ import kotlinx.serialization.json.put
 
 enum class CallState(val wire: String) { RINGING("ringing"), ACTIVE("active") }
 
-enum class CallPress(val wire: String) { ANSWER("answer"), DECLINE("decline"), HANG_UP("hang_up") }
+enum class CallPress(val wire: String) { DECLINE("decline"), HANG_UP("hang_up") }
 
 data class CallRecord(
     val key: String,
@@ -17,6 +17,7 @@ data class CallRecord(
     val number: String?,
     val video: Boolean,
     val since: Long?,
+    val cellular: Boolean,
     val can: List<CallPress>,
 )
 
@@ -40,6 +41,7 @@ object CallPackets {
         record.number?.let { put("number", it) }
         put("video", record.video)
         record.since?.let { put("since", it) }
+        if (record.cellular) put("cellular", true)
         put("can", JsonArray(record.can.map { JsonPrimitive(it.wire) }))
     }
 

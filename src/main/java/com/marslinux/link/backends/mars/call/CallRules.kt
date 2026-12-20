@@ -1,5 +1,7 @@
 package com.marslinux.link.backends.mars.call
 
+import java.net.URLDecoder
+
 data class CallSeen(
     val key: String,
     val template: String?,
@@ -9,11 +11,12 @@ data class CallSeen(
     val personName: String?,
     val personUri: String?,
     val video: Boolean,
-    val canAnswer: Boolean,
     val canDecline: Boolean,
     val canHangUp: Boolean,
     val secret: Boolean,
     val audioMode: Int,
+    val packageName: String? = null,
+    val dialer: String? = null,
 )
 
 object CallRules {
@@ -46,13 +49,18 @@ object CallRules {
 
     fun number(uri: String?): String? =
         uri?.takeIf { it.startsWith(NUMBER_PREFIX, ignoreCase = true) }
-            ?.substring(NUMBER_PREFIX.length)?.trim()?.takeIf { it.isNotEmpty() }
+            ?.substring(NUMBER_PREFIX.length)
+            ?.let { runCatching { URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }.getOrDefault(it) }
+            ?.filter { Character.getType(it) != Character.FORMAT.toInt() }
+            ?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun cellular(packageName: String?, dialer: String?): Boolean =
+        packageName != null && packageName == dialer
 
     fun name(title: String?, personName: String?): String =
         title?.takeIf { it.isNotBlank() } ?: personName?.takeIf { it.isNotBlank() } ?: HIDDEN_NAME
 
-    fun can(answer: Boolean, decline: Boolean, hangUp: Boolean): List<CallPress> = buildList {
-        if (answer) add(CallPress.ANSWER)
+    fun can(decline: Boolean, hangUp: Boolean): List<CallPress> = buildList {
         if (decline) add(CallPress.DECLINE)
         if (hangUp) add(CallPress.HANG_UP)
     }
@@ -67,7 +75,8 @@ object CallRules {
             number = if (seen.secret) null else number(seen.personUri),
             video = seen.video,
             since = null,
-            can = can(seen.canAnswer, seen.canDecline, seen.canHangUp),
+            cellular = cellular(seen.packageName, seen.dialer),
+            can = can(seen.canDecline, seen.canHangUp),
         )
     }
 }

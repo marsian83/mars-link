@@ -20,7 +20,6 @@ class CallRulesTest {
         personName = "Alice A",
         personUri = "tel:+15550100",
         video = false,
-        canAnswer = false,
         canDecline = false,
         canHangUp = true,
         secret = false,
@@ -61,6 +60,8 @@ class CallRulesTest {
         assertEquals("+15550100", CallRules.number("tel:+15550100"))
         assertEquals("+15550100", CallRules.number("TEL:+15550100"))
         assertNull(CallRules.number("content://contacts/people/3"))
+        assertEquals("+91 98765 43210", CallRules.number("tel:%2B91%2098765%2043210"))
+        assertEquals("+15550100", CallRules.number("tel:\u202A+15550100\u202C"))
         assertNull(CallRules.number("tel:"))
         assertNull(CallRules.number(null))
     }
@@ -73,10 +74,18 @@ class CallRulesTest {
     }
 
     @Test
+    fun aCallIsCellularOnlyFromTheDefaultDialer() {
+        assertTrue(CallRules.cellular("com.example.dialer", "com.example.dialer"))
+        assertFalse(CallRules.cellular("com.example.chat", "com.example.dialer"))
+        assertFalse(CallRules.cellular("com.example.chat", null))
+        assertFalse(CallRules.cellular(null, null))
+    }
+
+    @Test
     fun canListsOnlyTheIntentsThereAre() {
-        assertEquals(listOf(CallPress.ANSWER, CallPress.DECLINE), CallRules.can(true, true, false))
-        assertEquals(listOf(CallPress.HANG_UP), CallRules.can(false, false, true))
-        assertEquals(emptyList<CallPress>(), CallRules.can(false, false, false))
+        assertEquals(listOf(CallPress.DECLINE), CallRules.can(true, false))
+        assertEquals(listOf(CallPress.HANG_UP), CallRules.can(false, true))
+        assertEquals(emptyList<CallPress>(), CallRules.can(false, false))
     }
 
     @Test
@@ -111,6 +120,7 @@ class CallRulesTest {
         assertEquals("+15550100", body["number"]!!.jsonPrimitive.content)
         assertEquals("hang_up", body["can"]!!.jsonArray[0].jsonPrimitive.content)
         assertFalse(Json.parseToJsonElement(body.toString()).jsonObject.containsKey("answer"))
+        assertEquals(listOf("decline", "hang_up"), CallPress.entries.map { it.wire })
     }
 
     @Test

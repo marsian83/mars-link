@@ -3,6 +3,7 @@ package com.marslinux.link.backends.mars.call
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
+import android.telecom.TelecomManager
 import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -15,11 +16,14 @@ import com.marslinux.link.backends.mars.notify.NotifyChoices
 
 object LaptopCalls {
     private const val TAG = "MarsLink/Calls"
+    private const val REFUSED_PRESS = "answer"
 
     private val feed = LaptopFeed(TAG, "mars-link calls", ::sendCurrent)
     private val sent = HashMap<String, CallRecord>()
     private val activeSince = HashMap<String, Long>()
     private var listener: NotificationsListener? = null
+    private var dialer: String? = null
+    private var dialerRead = false
     private var modeWatch: AudioManager.OnModeChangedListener? = null
 
     @Volatile
@@ -57,6 +61,7 @@ object LaptopCalls {
 
     fun listenerConnected(connected: NotificationsListener) = feed.work {
         listener = connected
+        dialerRead = false
         feed.laptops.forEach(::sendCurrent)
     }
 
@@ -69,7 +74,7 @@ object LaptopCalls {
     fun posted(posted: StatusBarNotification, ranking: Ranking?) = feed.work {
         if (feed.laptops.isEmpty() || !allowed() || !CallReader.isCall(posted)) return@work
         watchMode()
-        val record = CallReader.read(posted, ranking, audioMode())?.let(::stamped)
+        val record = CallReader.read(posted, ranking, audioMode(), dialerPackage())?.let(::stamped)
         if (record == null) {
             unwatchModeIfIdle()
             return@work
@@ -102,6 +107,14 @@ object LaptopCalls {
     }
 
     private fun allowed(): Boolean = app?.let(NotifyChoices::on) == true
+
+    private fun dialerPackage(): String? {
+        if (!dialerRead) {
+            dialer = runCatching { app?.getSystemService<TelecomManager>()?.defaultDialerPackage }.getOrNull()
+            dialerRead = true
+        }
+        return dialer
+    }
 
     private fun audioMode(): Int = app?.getSystemService<AudioManager>()?.mode ?: AudioManager.MODE_NORMAL
 
@@ -145,7 +158,7 @@ object LaptopCalls {
         val mode = audioMode()
         val records = active.mapNotNull { posted ->
             val ranking = rankings?.let { map -> Ranking().takeIf { map.getRanking(posted.key, it) } }
-            runCatching { CallReader.read(posted, ranking, mode) }.getOrNull()?.let(::stamped)
+            runCatching { CallReader.read(posted, ranking, mode, dialerPackage()) }.getOrNull()?.let(::stamped)
         }
         activeSince.keys.retainAll(records.map(CallRecord::key).toSet())
         return records
@@ -178,6 +191,10 @@ object LaptopCalls {
     }
 
     private fun press(laptop: String, key: String, what: String, press: CallPress?) {
+        if (what == REFUSED_PRESS) {
+            tellPressed(laptop, key, what, done = false, needs = CallPackets.NEEDS_UNSUPPORTED)
+            return
+        }
         val notification = listener?.let { find(it, key) }?.notification
         val pending = if (press == null || notification == null) null else CallReader.intentToPress(notification, press)
         if (pending == null) {

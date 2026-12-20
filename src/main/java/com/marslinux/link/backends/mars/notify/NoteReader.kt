@@ -8,6 +8,8 @@ import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import com.marslinux.link.R
+import com.marslinux.link.backends.mars.call.CallReader
+import com.marslinux.link.backends.mars.call.CallRules
 
 object NoteReader {
     private const val MEDIA_TEMPLATE = "Media"
@@ -15,7 +17,7 @@ object NoteReader {
     private const val LONGEST_TITLE = 300
     private const val LONGEST_TEXT = 4000
 
-    private fun keptOffLockScreen(ranking: Ranking?): Boolean =
+    fun keptOffLockScreen(ranking: Ranking?): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ranking?.lockscreenVisibilityOverride == Notification.VISIBILITY_SECRET
 
     fun read(context: Context, posted: StatusBarNotification, ranking: Ranking?, update: Boolean): Note? {
@@ -25,6 +27,7 @@ object NoteReader {
         val title = (extras.getCharSequence(Notification.EXTRA_TITLE_BIG) ?: extras.getCharSequence(Notification.EXTRA_TITLE))
             ?.toString().orEmpty().take(LONGEST_TITLE)
         val text = text(notification).take(LONGEST_TEXT)
+        if (CallRules.isCall(template, notification.category, CallReader.callType(extras))) return null
         val importance = ranking?.importance ?: NotificationManager.IMPORTANCE_UNSPECIFIED
         val seen = Seen(
             ownApp = posted.packageName == context.packageName,

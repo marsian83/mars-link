@@ -17,7 +17,7 @@ object CallReader {
     private const val EXTRA_DECLINE_INTENT = "android.declineIntent"
     private const val EXTRA_HANG_UP_INTENT = "android.hangUpIntent"
 
-    fun read(posted: StatusBarNotification, ranking: Ranking?, audioMode: Int, dialer: String?): CallRecord? {
+    fun read(posted: StatusBarNotification, ranking: Ranking?, audioMode: Int, callApps: Set<String>): CallRecord? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         val notification = posted.notification
         val extras = notification.extras
@@ -38,7 +38,7 @@ object CallReader {
                 secret = secret,
                 audioMode = audioMode,
                 packageName = posted.packageName,
-                dialer = dialer,
+                callApps = callApps,
             ),
         )
     }

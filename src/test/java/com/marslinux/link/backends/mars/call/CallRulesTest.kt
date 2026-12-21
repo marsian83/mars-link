@@ -74,11 +74,13 @@ class CallRulesTest {
     }
 
     @Test
-    fun aCallIsCellularOnlyFromTheDefaultDialer() {
-        assertTrue(CallRules.cellular("com.example.dialer", "com.example.dialer"))
-        assertFalse(CallRules.cellular("com.example.chat", "com.example.dialer"))
-        assertFalse(CallRules.cellular("com.example.chat", null))
-        assertFalse(CallRules.cellular(null, null))
+    fun aCallIsCellularOnlyFromTheDialerOrTheSystemCallScreen() {
+        val callApps = setOf("com.example.dialer", "com.example.incallui")
+        assertTrue(CallRules.cellular("com.example.dialer", callApps))
+        assertTrue(CallRules.cellular("com.example.incallui", callApps))
+        assertFalse(CallRules.cellular("com.example.chat", callApps))
+        assertFalse(CallRules.cellular(null, callApps))
+        assertFalse(CallRules.cellular("com.example.chat", emptySet()))
     }
 
     @Test

@@ -231,6 +231,9 @@ SPDX-License-Identifier: GPL-3.0-only
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent>
+            <action android:name="android.telecom.InCallService" />
+        </intent>
     </queries>
 
 </manifest>

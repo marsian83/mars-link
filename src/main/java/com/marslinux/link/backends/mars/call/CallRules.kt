@@ -16,7 +16,7 @@ data class CallSeen(
     val secret: Boolean,
     val audioMode: Int,
     val packageName: String? = null,
-    val dialer: String? = null,
+    val callApps: Set<String> = emptySet(),
 )
 
 object CallRules {
@@ -54,8 +54,8 @@ object CallRules {
             ?.filter { Character.getType(it) != Character.FORMAT.toInt() }
             ?.trim()?.takeIf { it.isNotEmpty() }
 
-    fun cellular(packageName: String?, dialer: String?): Boolean =
-        packageName != null && packageName == dialer
+    fun cellular(packageName: String?, callApps: Set<String>): Boolean =
+        packageName != null && packageName in callApps
 
     fun name(title: String?, personName: String?): String =
         title?.takeIf { it.isNotBlank() } ?: personName?.takeIf { it.isNotBlank() } ?: HIDDEN_NAME
@@ -75,7 +75,7 @@ object CallRules {
             number = if (seen.secret) null else number(seen.personUri),
             video = seen.video,
             since = null,
-            cellular = cellular(seen.packageName, seen.dialer),
+            cellular = cellular(seen.packageName, seen.callApps),
             can = can(seen.canDecline, seen.canHangUp),
         )
     }

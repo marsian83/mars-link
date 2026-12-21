@@ -33,10 +33,12 @@ class CallRulesTest {
     }
 
     @Test
-    fun anOngoingCallRingsOnlyInRingtoneMode() {
+    fun anOngoingCallRingsInRingtoneModeOrSilentlyBeforeItStarts() {
         assertEquals(CallState.RINGING, CallRules.state(CallRules.TYPE_ONGOING, CallRules.MODE_RINGTONE))
         assertEquals(CallState.ACTIVE, CallRules.state(CallRules.TYPE_ONGOING, CallRules.MODE_IN_CALL))
         assertEquals(CallState.ACTIVE, CallRules.state(CallRules.TYPE_ONGOING, 0))
+        assertEquals(CallState.RINGING, CallRules.state(CallRules.TYPE_ONGOING, CallRules.MODE_NORMAL, started = false))
+        assertEquals(CallState.ACTIVE, CallRules.state(CallRules.TYPE_ONGOING, CallRules.MODE_IN_CALL, started = false))
     }
 
     @Test
@@ -74,13 +76,14 @@ class CallRulesTest {
     }
 
     @Test
-    fun aCallIsCellularOnlyFromTheDialerOrTheSystemCallScreen() {
-        val callApps = setOf("com.example.dialer", "com.example.incallui")
-        assertTrue(CallRules.cellular("com.example.dialer", callApps))
-        assertTrue(CallRules.cellular("com.example.incallui", callApps))
-        assertFalse(CallRules.cellular("com.example.chat", callApps))
-        assertFalse(CallRules.cellular(null, callApps))
-        assertFalse(CallRules.cellular("com.example.chat", emptySet()))
+    fun aCallGoesOverHandsFreeOnlyFromAnAppThePhonesCallSystemKnows() {
+        val callApps = setOf("com.example.dialer", "com.example.incallui", "com.example.voip")
+        assertTrue(CallRules.handsFree("com.example.dialer", callApps))
+        assertTrue(CallRules.handsFree("com.example.incallui", callApps))
+        assertTrue(CallRules.handsFree("com.example.voip", callApps))
+        assertFalse(CallRules.handsFree("com.example.chat", callApps))
+        assertFalse(CallRules.handsFree(null, callApps))
+        assertFalse(CallRules.handsFree("com.example.chat", emptySet()))
     }
 
     @Test
@@ -122,7 +125,8 @@ class CallRulesTest {
         assertEquals("+15550100", body["number"]!!.jsonPrimitive.content)
         assertEquals("hang_up", body["can"]!!.jsonArray[0].jsonPrimitive.content)
         assertFalse(Json.parseToJsonElement(body.toString()).jsonObject.containsKey("answer"))
-        assertEquals(listOf("decline", "hang_up"), CallPress.entries.map { it.wire })
+        assertEquals(listOf("answer", "decline", "hang_up"), CallPress.entries.map { it.wire })
+        assertFalse(CallPress.ANSWER in CallRules.can(decline = true, hangUp = true))
     }
 
     @Test
@@ -130,5 +134,34 @@ class CallRulesTest {
         val body = CallPackets.pressed("k", "answer", done = false, needs = CallPackets.NEEDS_OPEN_HERE)
         assertEquals("open_here", body["needs"]!!.jsonPrimitive.content)
         assertFalse("needs" in CallPackets.pressed("k", "answer", done = true, needs = null))
+    }
+
+    @Test
+    fun whatThePhoneSaysAboutAnActiveCallIsSentAsItsStatus() {
+        val voicemail = CallRules.record(ongoing.copy(text = " Direct voicemail\n"))!!
+        assertEquals("Direct voicemail", voicemail.status)
+        assertEquals("Direct voicemail", CallPackets.call(voicemail)["status"]!!.jsonPrimitive.content)
+        val plain = CallRules.record(ongoing)!!
+        assertNull(plain.status)
+        assertFalse("status" in CallPackets.call(plain))
+        assertNull(CallRules.record(ongoing.copy(text = "Direct voicemail", secret = true))!!.status)
+        val ringing = ongoing.copy(text = "Incoming call", audioMode = CallRules.MODE_RINGTONE)
+        assertNull(CallRules.record(ringing)!!.status)
+        assertEquals(80, CallRules.status(CallState.ACTIVE, "x".repeat(200))!!.length)
+        assertEquals("On hold 2 calls", CallRules.status(CallState.ACTIVE, "On hold\n2\u0007 calls"))
+    }
+
+    @Test
+    fun aStatusCarriesNoRunningClockNoDirectionMarksAndNoHalfLetter() {
+        assertNull(CallRules.status(CallState.ACTIVE, "Connected 00:42"))
+        assertNull(CallRules.status(CallState.ACTIVE, "1:02:03"))
+        assertEquals("On hold", CallRules.status(CallState.ACTIVE, "\u202EOn\u2066 hold\u2069"))
+        val faces = "\uD83D\uDE00".repeat(100)
+        val clipped = CallRules.status(CallState.ACTIVE, faces)!!
+        assertEquals(80, clipped.codePointCount(0, clipped.length))
+        assertEquals(160, clipped.length)
+        val joined = "\u0645\u06CC\u200C\u0634\u0648\u062F"
+        assertEquals(joined, CallRules.status(CallState.ACTIVE, joined))
+        assertEquals("e\u0301".repeat(80), CallRules.status(CallState.ACTIVE, "e\u0301".repeat(100)))
     }
 }

@@ -1,6 +1,7 @@
 package com.marslinux.link.backends.mars.call
 
 import java.net.URLDecoder
+import java.text.BreakIterator
 
 data class CallSeen(
     val key: String,
@@ -17,6 +18,8 @@ data class CallSeen(
     val audioMode: Int,
     val packageName: String? = null,
     val callApps: Set<String> = emptySet(),
+    val text: String? = null,
+    val started: Boolean = true,
 )
 
 object CallRules {
@@ -26,17 +29,26 @@ object CallRules {
     const val TYPE_INCOMING = 1
     const val TYPE_ONGOING = 2
     const val TYPE_SCREENING = 3
+    const val MODE_NORMAL = 0
     const val MODE_RINGTONE = 1
     const val MODE_IN_CALL = 2
     const val MODE_IN_COMMUNICATION = 3
     private const val NUMBER_PREFIX = "tel:"
+    private val GAPS = Regex("[\\s\\p{Cntrl}]+")
+    private val MARKS = Regex("[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]+")
+    private val CLOCK = Regex("\\d{1,2}:\\d{2}")
+    private const val LONGEST_STATUS = 80
 
     fun isCall(template: String?, category: String?, callType: Int?): Boolean =
         template == STYLE_TEMPLATE || (category == CATEGORY_CALL && callType != null)
 
-    fun state(callType: Int?, audioMode: Int): CallState? = when (callType) {
+    fun state(callType: Int?, audioMode: Int, started: Boolean = true): CallState? = when (callType) {
         TYPE_INCOMING, TYPE_SCREENING -> CallState.RINGING
-        TYPE_ONGOING -> if (audioMode == MODE_RINGTONE) CallState.RINGING else CallState.ACTIVE
+        TYPE_ONGOING -> when (audioMode) {
+            MODE_RINGTONE -> CallState.RINGING
+            MODE_NORMAL -> if (started) CallState.ACTIVE else CallState.RINGING
+            else -> CallState.ACTIVE
+        }
         else -> when (audioMode) {
             MODE_RINGTONE -> CallState.RINGING
             MODE_IN_CALL, MODE_IN_COMMUNICATION -> CallState.ACTIVE
@@ -54,11 +66,23 @@ object CallRules {
             ?.filter { Character.getType(it) != Character.FORMAT.toInt() }
             ?.trim()?.takeIf { it.isNotEmpty() }
 
-    fun cellular(packageName: String?, callApps: Set<String>): Boolean =
+    fun handsFree(packageName: String?, callApps: Set<String>): Boolean =
         packageName != null && packageName in callApps
 
     fun name(title: String?, personName: String?): String =
         title?.takeIf { it.isNotBlank() } ?: personName?.takeIf { it.isNotBlank() } ?: HIDDEN_NAME
+
+    fun status(state: CallState, text: String?): String? =
+        text?.takeIf { state == CallState.ACTIVE && !CLOCK.containsMatchIn(it) }
+            ?.replace(MARKS, "")
+            ?.replace(GAPS, " ")
+            ?.trim()?.let(::clipped)?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun clipped(text: String): String {
+        val letters = BreakIterator.getCharacterInstance().apply { setText(text) }
+        val end = letters.next(LONGEST_STATUS)
+        return if (end == BreakIterator.DONE) text else text.substring(0, end)
+    }
 
     fun can(decline: Boolean, hangUp: Boolean): List<CallPress> = buildList {
         if (decline) add(CallPress.DECLINE)
@@ -67,7 +91,7 @@ object CallRules {
 
     fun record(seen: CallSeen): CallRecord? {
         if (!isCall(seen.template, seen.category, seen.callType)) return null
-        val state = state(seen.callType, seen.audioMode) ?: return null
+        val state = state(seen.callType, seen.audioMode, seen.started) ?: return null
         return CallRecord(
             key = seen.key,
             state = state,
@@ -75,8 +99,9 @@ object CallRules {
             number = if (seen.secret) null else number(seen.personUri),
             video = seen.video,
             since = null,
-            cellular = cellular(seen.packageName, seen.callApps),
+            handsFree = handsFree(seen.packageName, seen.callApps),
             can = can(seen.canDecline, seen.canHangUp),
+            status = if (seen.secret) null else status(state, seen.text),
         )
     }
 }

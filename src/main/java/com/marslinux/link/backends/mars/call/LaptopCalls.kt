@@ -15,13 +15,14 @@ import com.marslinux.link.backends.mars.notify.NotifyChoices
 
 object LaptopCalls {
     private const val TAG = "MarsLink/Calls"
-    private const val REFUSED_PRESS = "answer"
+    private val CALL_UNDER_WAY = setOf(AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION, AudioManager.MODE_CALL_SCREENING)
 
     private val feed = LaptopFeed(TAG, "mars-link calls", ::sendCurrent)
     private val sent = HashMap<String, CallRecord>()
     private val activeSince = HashMap<String, Long>()
     private var listener: NotificationsListener? = null
     private var callApps: Set<String>? = null
+    private var dialers: Set<String>? = null
     private var modeWatch: AudioManager.OnModeChangedListener? = null
 
     @Volatile
@@ -60,6 +61,7 @@ object LaptopCalls {
     fun listenerConnected(connected: NotificationsListener) = feed.work {
         listener = connected
         callApps = null
+        dialers = null
         feed.laptops.forEach(::sendCurrent)
     }
 
@@ -74,7 +76,7 @@ object LaptopCalls {
         watchMode()
         val record = CallReader.read(posted, ranking, audioMode(), phoneCallApps())?.let(::stamped)
         if (record == null) {
-            unwatchModeIfIdle()
+            restIfIdle()
             return@work
         }
         if (sent[record.key] == record) return@work
@@ -85,7 +87,7 @@ object LaptopCalls {
     fun removed(key: String) = feed.work {
         activeSince.remove(key)
         if (sent.remove(key) != null) feed.tellAll(CallPackets.ENDED, CallPackets.ended(key))
-        unwatchModeIfIdle()
+        restIfIdle()
     }
 
     fun onPacket(laptop: String, packet: NetworkPacket) = feed.work {
@@ -99,7 +101,7 @@ object LaptopCalls {
         if (feed.laptops.isEmpty()) {
             sent.clear()
             activeSince.clear()
-            unwatchMode()
+            restIfIdle()
         }
         LaptopNotifications.callsLaptopLeft()
     }
@@ -108,6 +110,9 @@ object LaptopCalls {
 
     private fun phoneCallApps(): Set<String> =
         callApps ?: app?.let(PhoneCallApps::of).orEmpty().also { callApps = it }
+
+    private fun phoneDialers(): Set<String> =
+        dialers ?: app?.let(PhoneCallApps::dialers).orEmpty().also { dialers = it }
 
     private fun audioMode(): Int = app?.getSystemService<AudioManager>()?.mode ?: AudioManager.MODE_NORMAL
 
@@ -132,8 +137,11 @@ object LaptopCalls {
         app?.getSystemService<AudioManager>()?.removeOnModeChangedListener(watch)
     }
 
-    private fun unwatchModeIfIdle() {
-        if (sent.isEmpty()) unwatchMode()
+    private fun restIfIdle() {
+        if (sent.isNotEmpty()) return
+        unwatchMode()
+        callApps = null
+        dialers = null
     }
 
     private fun refreshChanged() {
@@ -171,7 +179,7 @@ object LaptopCalls {
             feed.send(laptop, CallPackets.CALL, CallPackets.call(record))
         }
         feed.send(laptop, CallPackets.ACTIVE, CallPackets.active(current.map(CallRecord::key)))
-        unwatchModeIfIdle()
+        restIfIdle()
     }
 
     private fun sendNone(laptop: String) = feed.send(laptop, CallPackets.ACTIVE, CallPackets.active(emptyList()))
@@ -179,19 +187,29 @@ object LaptopCalls {
     private fun forgetAll() {
         sent.clear()
         activeSince.clear()
-        unwatchMode()
+        restIfIdle()
         feed.laptops.forEach(::sendNone)
     }
 
     private fun press(laptop: String, key: String, what: String, press: CallPress?) {
-        if (what == REFUSED_PRESS) {
+        val posted = listener?.let { find(it, key) }
+        if (press == null || posted == null) {
+            tellPressed(laptop, key, what, done = false, needs = null)
+            return
+        }
+        if (posted.packageName in phoneDialers()) {
+            pressOnPhone(laptop, key, what, press)
+            return
+        }
+        if (press == CallPress.ANSWER) {
             tellPressed(laptop, key, what, done = false, needs = CallPackets.NEEDS_UNSUPPORTED)
             return
         }
-        val notification = listener?.let { find(it, key) }?.notification
-        val pending = if (press == null || notification == null) null else CallReader.intentToPress(notification, press)
+        val notification = posted.notification
+        val button = CallReader.intentToPress(notification, press)
+        val pending = button?.takeUnless { it == notification.contentIntent }
         if (pending == null) {
-            tellPressed(laptop, key, what, done = false, needs = null)
+            tellPressed(laptop, key, what, done = false, needs = button?.let { CallPackets.NEEDS_UNSUPPORTED })
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && pending.isActivity && !LaptopNotifications.opensHere(laptop)) {
@@ -201,6 +219,27 @@ object LaptopCalls {
         val done = runCatching { LaptopNotifications.fire(pending, null, null) }
             .onFailure { Log.w(TAG, "a call's button could not be pressed", it) }
             .isSuccess
+        Log.i(TAG, "pressed $what on a call for the laptop: done $done")
+        tellPressed(laptop, key, what, done, needs = null)
+    }
+
+    private fun pressOnPhone(laptop: String, key: String, what: String, press: CallPress) {
+        val context = app
+        if (context == null) {
+            tellPressed(laptop, key, what, done = false, needs = null)
+            return
+        }
+        if (!CallAccess.allowed(context)) {
+            CallAccess.ask(context, laptop)
+            tellPressed(laptop, key, what, done = false, needs = CallPackets.NEEDS_PHONE_CALLS)
+            return
+        }
+        if (press != CallPress.HANG_UP && audioMode() in CALL_UNDER_WAY) {
+            tellPressed(laptop, key, what, done = false, needs = CallPackets.NEEDS_UNSUPPORTED)
+            return
+        }
+        val done = if (press == CallPress.ANSWER) CallAccess.answer(context) else CallAccess.endCall(context)
+        Log.i(TAG, "pressed $what on the phone call for the laptop through Telecom: done $done")
         tellPressed(laptop, key, what, done, needs = null)
     }
 

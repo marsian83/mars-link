@@ -37,7 +37,8 @@ class PairWithLaptopActivity : ComponentActivity() {
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { cameraAllowed = it }
     private val askNearby = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { pairing.pair(pairing.pending) }
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askMicrophone() }
-    private val askMicrophoneUse = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askBackground() }
+    private val askMicrophoneUse = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askCalls() }
+    private val askCallsUse = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askBackground() }
     private val askBackgroundUse = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { askInstalls() }
     private val askInstallsUse = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { done() }
 
@@ -112,9 +113,17 @@ class PairWithLaptopActivity : ComponentActivity() {
 
     private fun askMicrophone() {
         if (allowed(Manifest.permission.RECORD_AUDIO)) {
-            askBackground()
+            askCalls()
         } else {
             askMicrophoneUse.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun askCalls() {
+        if (allowed(Manifest.permission.ANSWER_PHONE_CALLS)) {
+            askBackground()
+        } else {
+            askCallsUse.launch(Manifest.permission.ANSWER_PHONE_CALLS)
         }
     }
 

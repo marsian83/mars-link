@@ -180,6 +180,7 @@ SPDX-License-Identifier: GPL-3.0-only
     <string name="mars_sound_playing">Playing sound from %1$s</string>
     <string name="mars_sound_recording">%1$s is using the microphone</string>
     <string name="mars_camera_ask">%1$s wants to use the camera</string>
+    <string name="mars_calls_ask">Allow %1$s to answer and end phone calls from the laptop</string>
     <string name="mars_camera_using">%1$s is using the camera</string>
     <string name="mars_display_ask">Use as a display for %1$s</string>
     <string name="mars_display_ask_hidden">A laptop wants to use this as a display</string>

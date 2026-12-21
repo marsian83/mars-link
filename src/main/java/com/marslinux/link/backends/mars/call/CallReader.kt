@@ -14,6 +14,7 @@ object CallReader {
     private const val EXTRA_CALL_TYPE = "android.callType"
     private const val EXTRA_CALL_PERSON = "android.callPerson"
     private const val EXTRA_CALL_IS_VIDEO = "android.callIsVideo"
+    private const val EXTRA_ANSWER_INTENT = "android.answerIntent"
     private const val EXTRA_DECLINE_INTENT = "android.declineIntent"
     private const val EXTRA_HANG_UP_INTENT = "android.hangUpIntent"
 
@@ -39,6 +40,8 @@ object CallReader {
                 audioMode = audioMode,
                 packageName = posted.packageName,
                 callApps = callApps,
+                text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+                started = notification.`when` != 0L,
             ),
         )
     }
@@ -52,6 +55,7 @@ object CallReader {
 
     fun intent(notification: Notification, press: CallPress): PendingIntent? {
         val extra = when (press) {
+            CallPress.ANSWER -> EXTRA_ANSWER_INTENT
             CallPress.DECLINE -> EXTRA_DECLINE_INTENT
             CallPress.HANG_UP -> EXTRA_HANG_UP_INTENT
         }
@@ -62,5 +66,6 @@ object CallReader {
         ?: when (press) {
             CallPress.DECLINE -> intent(notification, CallPress.HANG_UP)
             CallPress.HANG_UP -> intent(notification, CallPress.DECLINE)
+            CallPress.ANSWER -> null
         }
 }

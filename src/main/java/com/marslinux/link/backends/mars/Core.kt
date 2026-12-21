@@ -47,6 +47,9 @@ object Core {
     @WorkerThread
     fun lookNow() = askWithPlace("lookNow")
 
+    @WorkerThread
+    fun nearby(laptop: String) = ask("nearby", "device" to laptop)
+
     private fun askWithPlace(op: String) {
         val place = appContext?.let(NetworkPlace::current)
         if (place == null) ask(op) else ask(op, "place" to place)

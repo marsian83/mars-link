@@ -147,6 +147,7 @@ object BluetoothHid : InputManager.InputDeviceListener {
             packet.getBooleanOrNull("unclaimed"),
         )
         peers[laptop] = peer
+        if (address.isNotEmpty()) Nearby.learned(laptop, address)
         told.remove(laptop)
         renewed.remove(laptop)
         val ask = packet.getBoolean("ask", false)

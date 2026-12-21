@@ -23,6 +23,7 @@ object Reach {
         DirectGroup.start(app)
         Cable.watchPlugs(app)
         BluetoothHid.start(app)
+        Nearby.start(app)
         Sound.start(app)
         Camera.start(app)
         started = true

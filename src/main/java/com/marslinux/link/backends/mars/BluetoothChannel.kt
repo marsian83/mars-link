@@ -70,8 +70,8 @@ object BluetoothChannel {
         LinkLog.add(TAG, if (taken) "channel offered to pairing" else "pairing did not take the channel")
     }
 
-    fun link(context: Context, laptop: String, presence: String, device: BluetoothDevice?) {
-        if (!synchronized(opening) { opening.add(laptop) }) return
+    fun link(context: Context, laptop: String, presence: String, device: BluetoothDevice?): Boolean {
+        if (!synchronized(opening) { opening.add(laptop) }) return false
         val app = context.applicationContext
         later.launch {
             try {
@@ -80,6 +80,7 @@ object BluetoothChannel {
                 synchronized(opening) { opening.remove(laptop) }
             }
         }
+        return true
     }
 
     private suspend fun open(context: Context, laptop: String, presence: String, device: BluetoothDevice?) {
@@ -243,7 +244,7 @@ object BluetoothChannel {
 
     private fun reaching(): Boolean = runCatching { Core.ask("joinReaching") == true }.getOrDefault(false)
 
-    private fun permitted(context: Context): Boolean =
+    fun permitted(context: Context): Boolean =
         listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
             .all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 }

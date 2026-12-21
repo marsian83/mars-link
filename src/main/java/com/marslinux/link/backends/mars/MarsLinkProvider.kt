@@ -179,6 +179,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
         links.values.filter { it.deviceId !in paired }.forEach(::drop)
         app.devices.values.filter { it.deviceId !in paired && it.isPaired }.forEach(Device::unpair)
         Presence.watch(context, laptops)
+        Nearby.watch(laptops)
     }
 
     private fun followLink(laptop: Laptop) {

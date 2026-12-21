@@ -3,6 +3,7 @@ package com.marslinux.link.backends.mars
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
+import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.core.content.getSystemService
 import java.net.Inet4Address
@@ -11,12 +12,22 @@ import java.net.InetAddress
 object NetworkPlace {
     fun current(context: Context): String? {
         val connectivity = context.getSystemService<ConnectivityManager>() ?: return null
+        val network = wifiNetwork(connectivity) ?: connectivity.activeNetwork ?: return null
+        return connectivity.getLinkProperties(network)?.let(::describe)
+    }
+
+    fun wifi(context: Context): String? {
+        val connectivity = context.getSystemService<ConnectivityManager>() ?: return null
+        val network = wifiNetwork(connectivity) ?: return null
+        return connectivity.getLinkProperties(network)?.let(::describe)
+    }
+
+    private fun wifiNetwork(connectivity: ConnectivityManager): Network? {
         @Suppress("DEPRECATION")
         val networks = connectivity.allNetworks.toList()
-        val wifi = networks.firstOrNull { network ->
+        return networks.firstOrNull { network ->
             connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        } ?: connectivity.activeNetwork ?: return null
-        return connectivity.getLinkProperties(wifi)?.let(::describe)
+        }
     }
 
     private fun describe(properties: LinkProperties): String? {

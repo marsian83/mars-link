@@ -117,6 +117,8 @@ object Nearby {
         }
     }
 
+    fun joinedNetwork() = later(SETTLE_MS) { reachAll(Why.JOINED_NETWORK) }
+
     private fun later(ms: Long, work: () -> Unit) {
         main.postDelayed({ ThreadHelper.runOnNewThread(work) }, ms)
     }

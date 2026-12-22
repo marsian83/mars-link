@@ -15,6 +15,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.ConnectivityManager.NetworkCallback
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -28,6 +29,7 @@ import com.marslinux.link.backends.BaseLinkProvider
 import com.marslinux.link.backends.BaseLinkProvider.ConnectionReceiver
 import com.marslinux.link.backends.mars.LinkNotification
 import com.marslinux.link.backends.mars.MarsLinkProvider
+import com.marslinux.link.backends.mars.NetworkPlace
 import com.marslinux.link.backends.mars.sound.SoundAccess
 
 class BackgroundService : Service() {
@@ -47,14 +49,14 @@ class BackgroundService : Service() {
         linkProviders.add(MarsLinkProvider(this))
     }
 
-    private fun onNetworkChange(network: Network?) {
+    private fun onNetworkChange() {
         if (!initialized) {
             Log.d(TAG, "ignoring onNetworkChange called before the service is initialized")
             return
         }
         Log.d(TAG, "onNetworkChange")
         for (linkProvider in linkProviders) {
-            linkProvider.onNetworkChange(network)
+            linkProvider.onNetworkChange()
         }
     }
 
@@ -78,37 +80,37 @@ class BackgroundService : Service() {
             registerReceiver(it, filter)
         }
 
-        val networkRequestBuilder = createNonCellularNetworkRequestBuilder()
-        val connectivityManager = this.getSystemService<ConnectivityManager>()
-        networkCallback = object : NetworkCallback() {
-
-            private val availableNetworks = mutableSetOf<Network>()
-
-            override fun onAvailable(network: Network) {
-                Log.i(TAG, "Valid network available")
-                synchronized(availableNetworks) {
-                    availableNetworks.add(network)
-                }
-                onNetworkChange(network)
-            }
-
-            override fun onLost(network: Network) {
-                Log.i(TAG, "Valid network lost")
-                synchronized(availableNetworks) {
-                    availableNetworks.remove(network)
-                }
-                onNetworkChange(null)
-            }
-        }.also {
-            connectivityManager?.registerNetworkCallback(networkRequestBuilder.build(), it)
-        }
-
         registerLinkProviders()
         addConnectionListener(applicationInstance.connectionListener)
         for (linkProvider in linkProviders) {
             linkProvider.onStart()
         }
         initialized = true
+        watchNetworks()
+    }
+
+    private fun watchNetworks() {
+        networkCallback = object : NetworkCallback() {
+            private val standings = mutableMapOf<Network, NetworkPlace.Standing>()
+
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
+                val standing = NetworkPlace.standing(properties)
+                val before = if (standing == null) standings.remove(network) else standings.put(network, standing)
+                when (standing) {
+                    before -> Unit
+                    null -> onNetworkChange()
+                    else -> linkProviders.forEach(BaseLinkProvider::onNetworkJoined)
+                }
+            }
+
+            override fun onLost(network: Network) {
+                standings.remove(network)
+                onNetworkChange()
+            }
+        }.also {
+            getSystemService<ConnectivityManager>()
+                ?.registerNetworkCallback(createNonCellularNetworkRequestBuilder().build(), it)
+        }
     }
 
     private fun createForegroundNotification(): Notification = LinkNotification.build(this)
@@ -116,14 +118,14 @@ class BackgroundService : Service() {
     override fun onDestroy() {
         Log.d(TAG, "onDestroy")
         initialized = false
+        networkCallback?.let { getSystemService<ConnectivityManager>()?.unregisterNetworkCallback(it) }
+        networkCallback = null
         for (linkProvider in linkProviders) {
             linkProvider.onStop()
         }
         LinkApp.getInstance().removeDeviceListChangedCallback("BackgroundService")
         screenOnReceiver?.let { unregisterReceiver(it) }
         screenOnReceiver = null
-        networkCallback?.let { getSystemService<ConnectivityManager>()?.unregisterNetworkCallback(it) }
-        networkCallback = null
         instance = null
         super.onDestroy()
     }
@@ -154,7 +156,7 @@ class BackgroundService : Service() {
             return START_NOT_STICKY
         }
         if (intent != null && intent.getBooleanExtra("refresh", false)) {
-            onNetworkChange(null)
+            onNetworkChange()
         }
         return START_STICKY
     }
@@ -207,7 +209,7 @@ class BackgroundService : Service() {
             Log.d(TAG, "forceRefreshConnections")
             val service = instance
             if (initialized && service != null) {
-                service.onNetworkChange(null)
+                service.onNetworkChange()
                 return
             }
             val intent = Intent(context, BackgroundService::class.java)

@@ -9,6 +9,7 @@ class NearbyPace(
         CONNECTED("Bluetooth connected"),
         LINK_LOST("link lost"),
         STARTED("app started"),
+        JOINED_NETWORK("network joined"),
         WOKE("woke"),
     }
 

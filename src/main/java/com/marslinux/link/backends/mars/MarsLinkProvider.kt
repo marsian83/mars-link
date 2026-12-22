@@ -1,7 +1,6 @@
 package com.marslinux.link.backends.mars
 
 import android.content.Context
-import android.net.Network
 import android.net.wifi.WifiManager
 import android.util.Log
 import androidx.annotation.WorkerThread
@@ -68,8 +67,14 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
         ThreadHelper.runOnNewThread { links.values.forEach(::drop) }
     }
 
-    override fun onNetworkChange(network: Network?) {
+    override fun onNetworkChange() {
         ThreadHelper.runOnNewThread { Core.networksChanged() }
+    }
+
+    override fun onNetworkJoined() {
+        LinkLog.add("app", "on a network: looking for the laptop")
+        ThreadHelper.runOnNewThread { Core.lookNow() }
+        Nearby.joinedNetwork()
     }
 
     fun drop(link: MarsLink) {

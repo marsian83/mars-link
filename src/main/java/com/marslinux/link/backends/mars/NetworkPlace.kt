@@ -22,6 +22,14 @@ object NetworkPlace {
         return connectivity.getLinkProperties(network)?.let(::describe)
     }
 
+    data class Standing(val addresses: List<String>, val place: String?)
+
+    fun standing(properties: LinkProperties): Standing? =
+        properties.linkAddresses
+            .filter { it.address is Inet4Address }
+            .takeIf { it.isNotEmpty() }
+            ?.let { held -> Standing(held.map { "${it.address.hostAddress}/${it.prefixLength}" }, describe(properties)) }
+
     private fun wifiNetwork(connectivity: ConnectivityManager): Network? {
         @Suppress("DEPRECATION")
         val networks = connectivity.allNetworks.toList()

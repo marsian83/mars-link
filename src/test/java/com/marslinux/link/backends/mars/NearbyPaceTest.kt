@@ -47,6 +47,14 @@ class NearbyPaceTest {
     }
 
     @Test
+    fun joiningANetworkIsTriedAtOnceEvenRightAfterWaking() {
+        val pace = NearbyPace()
+        assertTrue(pace.due("laptop", 0L, Why.WOKE, Sign.SAME_WIFI))
+        assertTrue(pace.due("laptop", 5_000L, Why.JOINED_NETWORK, Sign.NONE))
+        assertFalse(pace.due("laptop", 7_000L, Why.JOINED_NETWORK, Sign.NONE))
+    }
+
+    @Test
     fun aBluetoothConnectionIsTriedEvenRightAfterWaking() {
         val pace = NearbyPace()
         assertTrue(pace.due("laptop", 0L, Why.WOKE, Sign.BLUETOOTH))

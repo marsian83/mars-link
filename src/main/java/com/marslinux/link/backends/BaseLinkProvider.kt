@@ -7,7 +7,6 @@
 
 package com.marslinux.link.backends
 
-import android.net.Network
 import androidx.annotation.WorkerThread
 import com.marslinux.link.DeviceInfo
 import java.util.concurrent.CopyOnWriteArrayList
@@ -54,7 +53,8 @@ abstract class BaseLinkProvider {
 
     abstract fun onStart()
     abstract fun onStop()
-    abstract fun onNetworkChange(network: Network?)
+    abstract fun onNetworkChange()
+    abstract fun onNetworkJoined()
     abstract val name: String
     abstract val priority: Int
 }

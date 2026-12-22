@@ -3,6 +3,7 @@ package com.marslinux.link.backends.mars.notify
 import android.app.NotificationManager
 import android.content.Intent
 import com.marslinux.link.backends.mars.OpenLink
+import kotlin.math.abs
 
 data class Seen(
     val ownApp: Boolean,
@@ -25,8 +26,10 @@ data class Choice(
 data class Picked(val buttons: List<NoteAction>, val screens: List<NoteAction>, val reply: NoteAction?)
 
 object NotifyRules {
+    private const val MOST_SENT = 40
     private const val MOST_BUTTONS = 3
     private const val LONGEST_LABEL = 60
+    private const val NEWS_FOR_MS = 60_000L
     private val MAP_SCHEMES = listOf("geo:", "google.navigation:")
 
     val INBOX_COVERED = setOf(
@@ -50,6 +53,14 @@ object NotifyRules {
     }
 
     fun quiet(importance: Int): Boolean = importance == NotificationManager.IMPORTANCE_LOW
+
+    fun isNews(posted: Long, now: Long): Boolean = abs(now - posted) <= NEWS_FOR_MS
+
+    fun resent(active: List<Note>, now: Long): List<Note> = active
+        .sortedByDescending(Note::posted)
+        .take(MOST_SENT)
+        .asReversed()
+        .map { it.copy(silent = it.silent || !isNews(it.posted, now)) }
 
     fun pick(choices: List<Choice>, withScreens: Boolean): Picked {
         val usable = choices.filter { it.firesSomething && !it.suggested && it.label.isNotBlank() }

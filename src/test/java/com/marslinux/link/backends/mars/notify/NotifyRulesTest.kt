@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class NotifyRulesTest {
     private val message = Seen(
@@ -47,6 +48,53 @@ class NotifyRulesTest {
             message.copy(importance = NotificationManager.IMPORTANCE_MIN),
             message.copy(importance = NotificationManager.IMPORTANCE_NONE),
         ).forEach { assertFalse(it.toString(), NotifyRules.travels(it)) }
+    }
+
+    @Test
+    fun aNotificationIsNewsForAMinute() {
+        val posted = 1_797_859_827_040
+        assertTrue(NotifyRules.isNews(posted, now = posted))
+        assertTrue(NotifyRules.isNews(posted, now = posted + 60_000))
+        assertFalse(NotifyRules.isNews(posted, now = posted + 60_001))
+    }
+
+    @Test
+    fun aNotificationFromBeforeTheClockWasSetBackIsNoNews() {
+        val posted = 1_797_859_827_040
+        assertTrue(NotifyRules.isNews(posted, now = posted - 60_000))
+        assertFalse(NotifyRules.isNews(posted, now = posted - 60_001))
+    }
+
+    private fun note(key: String, posted: Long, silent: Boolean = false) = Note(
+        key = key,
+        app = "org.example.chat",
+        appName = "Chat",
+        title = "Alice",
+        text = "hi",
+        icon = null,
+        actions = emptyList(),
+        screens = emptyList(),
+        reply = null,
+        chat = true,
+        silent = silent,
+        clearable = true,
+        posted = posted,
+    )
+
+    @Test
+    fun resentNotificationsGoOldestFirstAndOnlyNewsPopsUp() {
+        val now = 1_797_859_827_040
+        val active = listOf(note("new", now - 1_000), note("old", now - 120_000), note("quiet", now, silent = true))
+        val resent = NotifyRules.resent(active, now)
+        assertEquals(listOf("old" to true, "new" to false, "quiet" to true), resent.map { it.key to it.silent })
+    }
+
+    @Test
+    fun onlyTheNewestFortyAreResent() {
+        val now = 1_797_859_827_040
+        val active = (1..41L).map { note("$it", now - it) }.shuffled(Random(1))
+        assertEquals((40 downTo 1).map(Int::toString), NotifyRules.resent(active, now).map(Note::key))
+        assertEquals(emptyList<Note>(), NotifyRules.resent(emptyList(), now))
     }
 
     @Test

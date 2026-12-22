@@ -25,7 +25,6 @@ object LaptopNotifications {
     private const val TAG = "MarsLink/Notify"
     private const val REPLY_GONE = "The notification is no longer on the device"
     private const val REPLY_REFUSED = "The app didn't take the reply"
-    private const val MOST_SENT = 40
     private const val REST_AFTER_SECONDS = 30L
 
     private class Sent(val app: String, val content: Note)
@@ -195,19 +194,20 @@ object LaptopNotifications {
         val listening = listener ?: return
         val active = runCatching { listening.activeNotifications.orEmpty() }.getOrElse { return }
         val rankings = runCatching { listening.currentRanking }.getOrNull()
-        val notes = active.sortedByDescending(StatusBarNotification::getPostTime).mapNotNull { posted ->
+        val readable = active.mapNotNull { posted ->
             val ranking = rankings?.let { map -> Ranking().takeIf { map.getRanking(posted.key, it) } }
             runCatching {
                 NoteReader.read(listening, posted, ranking, update = false)
                     ?.takeUnless { NoteReader.endsWithOwnMessage(posted.notification) }
             }.getOrNull()
-        }.take(MOST_SENT)
+        }
+        val notes = NotifyRules.resent(readable, System.currentTimeMillis())
         sent.keys.retainAll(notes.map(Note::key).toSet())
+        feed.send(laptop, NotifyPackets.ACTIVE, NotifyPackets.active(notes.map(Note::key)))
         notes.forEach { note ->
             sent[note.key] = Sent(note.app, note.content)
-            feed.send(laptop, NotifyPackets.POSTED, NotifyPackets.posted(note.copy(silent = true)))
+            feed.send(laptop, NotifyPackets.POSTED, NotifyPackets.posted(note))
         }
-        feed.send(laptop, NotifyPackets.ACTIVE, NotifyPackets.active(notes.map(Note::key)))
     }
 
     private fun sendNone(laptop: String) = feed.send(laptop, NotifyPackets.ACTIVE, NotifyPackets.active(emptyList()))

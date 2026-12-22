@@ -17,12 +17,13 @@ class LaptopFeed(private val tag: String, threadName: String, private val sendAg
 
     fun tellAll(type: String, body: JsonObject) = laptops.forEach { send(it, type, body) }
 
-    fun send(laptop: String, type: String, body: JsonObject) {
+    fun send(laptop: String, type: String, body: JsonObject): Boolean {
         val message = packetText(type, body, System.currentTimeMillis())
         val taken = runCatching { Core.ask("send", "device" to laptop, "message" to message) == true }
             .onFailure { Log.w(tag, "couldn't send $type") }
             .getOrDefault(false)
         if (!taken) sendAgainLater(laptop)
+        return taken
     }
 
     private fun sendAgainLater(laptop: String) {

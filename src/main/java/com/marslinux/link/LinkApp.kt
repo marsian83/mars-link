@@ -18,6 +18,7 @@ import com.marslinux.link.backends.mars.Core
 import com.marslinux.link.backends.mars.Reach
 import com.marslinux.link.backends.BaseLinkProvider.ConnectionReceiver
 import com.marslinux.link.helpers.LifecycleHelper
+import com.marslinux.link.backends.mars.call.CallAccess
 import com.marslinux.link.backends.mars.sound.SoundAccess
 import com.marslinux.link.helpers.NotificationHelper
 import com.marslinux.link.helpers.ThreadHelper
@@ -40,7 +41,8 @@ class LinkApp : Application() {
         Log.d(TAG, "onCreate")
         PluginFactory.initPluginInfo(this)
         NotificationHelper.initializeChannels(this)
-        LifecycleHelper.initializeObserver()
+        CallAccess.start(this)
+        LifecycleHelper.initializeObserver { CallAccess.recheck(this) }
         SoundAccess.watchActivities(this)
         loadRememberedDevicesFromSettings()
 

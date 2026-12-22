@@ -11,7 +11,10 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 
 object LifecycleHelper {
-    fun initializeObserver() {
+    private var cameForward: () -> Unit = {}
+
+    fun initializeObserver(onForeground: () -> Unit) {
+        cameForward = onForeground
         ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundTracker)
     }
 
@@ -24,6 +27,7 @@ object LifecycleHelper {
 
         override fun onStart(owner: LifecycleOwner) {
             this.isInForeground = true
+            cameForward()
         }
 
         override fun onStop(owner: LifecycleOwner) {

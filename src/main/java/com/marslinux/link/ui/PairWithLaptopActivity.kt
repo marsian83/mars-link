@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import com.marslinux.link.BackgroundService
+import com.marslinux.link.backends.mars.call.CallAccess
+import com.marslinux.link.backends.mars.call.CallAsk
 import com.marslinux.link.ui.link.FailedScreen
 import com.marslinux.link.ui.link.HomeActivity
 import com.marslinux.link.ui.link.LaptopPairing
@@ -38,7 +40,10 @@ class PairWithLaptopActivity : ComponentActivity() {
     private val askNearby = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { pairing.pair(pairing.pending) }
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askMicrophone() }
     private val askMicrophoneUse = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askCalls() }
-    private val askCallsUse = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askBackground() }
+    private val askCallsUse = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        CallAccess.recheck(this)
+        askBackground()
+    }
     private val askBackgroundUse = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { askInstalls() }
     private val askInstallsUse = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { done() }
 
@@ -120,10 +125,11 @@ class PairWithLaptopActivity : ComponentActivity() {
     }
 
     private fun askCalls() {
-        if (allowed(Manifest.permission.ANSWER_PHONE_CALLS)) {
+        val missing = CALLS_AND_CONTACTS.filterNot(::allowed)
+        if (missing.isEmpty()) {
             askBackground()
         } else {
-            askCallsUse.launch(Manifest.permission.ANSWER_PHONE_CALLS)
+            askCallsUse.launch(missing.toTypedArray())
         }
     }
 
@@ -162,5 +168,7 @@ class PairWithLaptopActivity : ComponentActivity() {
 
     companion object {
         private const val CODE_PREFIX = "mars-link:"
+        private val CALLS_AND_CONTACTS =
+            CallAsk.entries.flatMap { it.permissions.asList() }
     }
 }

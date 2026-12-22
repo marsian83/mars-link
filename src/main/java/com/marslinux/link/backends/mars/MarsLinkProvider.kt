@@ -15,6 +15,8 @@ import com.marslinux.link.backends.mars.camera.Camera
 import com.marslinux.link.backends.mars.camera.CameraPackets
 import com.marslinux.link.backends.mars.clipboard.ClipPackets
 import com.marslinux.link.backends.mars.clipboard.ClipSync
+import com.marslinux.link.backends.mars.contacts.ContactsPackets
+import com.marslinux.link.backends.mars.contacts.LaptopContacts
 import com.marslinux.link.backends.mars.display.DisplayPackets
 import com.marslinux.link.backends.mars.display.DisplayRequests
 import com.marslinux.link.backends.mars.info.Info
@@ -49,6 +51,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
         Face.watch(context)
         LaptopNotifications.start(context)
         LaptopCalls.start(context)
+        LaptopContacts.start(context)
         ClipSync.onAllowedChange(::tellCapabilities)
         ThreadHelper.runOnNewThread {
             refresh()
@@ -76,6 +79,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             Info.linkEnded(link.deviceId)
             LaptopNotifications.linkEnded(link.deviceId)
             LaptopCalls.linkEnded(link.deviceId)
+            LaptopContacts.linkEnded(link.deviceId)
             ClipSync.linkEnded(link.deviceId)
             onConnectionLost(link)
         }
@@ -128,6 +132,10 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             LaptopCalls.onPacket(link.deviceId, packet)
             return
         }
+        if (packet.type in ContactsPackets.INCOMING) {
+            LaptopContacts.onPacket(link.deviceId, packet)
+            return
+        }
         if (packet.type in ClipPackets.INCOMING) {
             ClipSync.onPacket(context, link.deviceId, link.deviceInfo.name, packet)
             return
@@ -155,10 +163,10 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
         val packet = NetworkPacket(CAPABILITIES)
         packet[INCOMING] = PluginFactory.incomingCapabilities + FileTransfers.PACKETS + DisplayPackets.INCOMING +
             BluetoothHid.INCOMING + SoundPackets.INCOMING + CameraPackets.INCOMING + InfoPackets.INCOMING + OpenLink.INCOMING +
-            NotifyPackets.INCOMING + CallPackets.INCOMING + ClipPackets.accepted(ClipSync.allowed(context, laptop)) + AppUpdates.LATEST
+            NotifyPackets.INCOMING + CallPackets.INCOMING + ContactsPackets.INCOMING + ClipPackets.accepted(ClipSync.allowed(context, laptop)) + AppUpdates.LATEST
         packet[OUTGOING] = PluginFactory.outgoingCapabilities + Screen.PACKET + FileTransfers.PACKETS +
             DisplayPackets.OUTGOING + BluetoothHid.OUTGOING + SoundPackets.OUTGOING + CameraPackets.OUTGOING + InfoPackets.OUTGOING + Face.OUTGOING +
-            OpenLink.OUTGOING + ClipPackets.OUTGOING + NotifyPackets.OUTGOING + CallPackets.OUTGOING + AppUpdates.CHECK
+            OpenLink.OUTGOING + ClipPackets.OUTGOING + NotifyPackets.OUTGOING + CallPackets.OUTGOING + ContactsPackets.OUTGOING + AppUpdates.CHECK
         packet[APP_VERSION] = AppUpdates.versionCode(context)
         Core.tell(laptop, packet)
     }

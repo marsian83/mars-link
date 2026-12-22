@@ -87,6 +87,7 @@ class MarsLinkProvider(context: Context) : BaseLinkProvider() {
             "linkReplaced" -> {
                 LaptopNotifications.linkReplaced(notice.getString("device"))
                 LaptopCalls.linkReplaced(notice.getString("device"))
+                links[notice.getString("device")]?.let { tellCapabilities(it.deviceId) }
             }
             "message" -> links[notice.getString("device")]?.let { link ->
                 onPacket(link, NetworkPacket.unserialize(notice.getString("message")))

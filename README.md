@@ -4,9 +4,9 @@
 
 # Mars Link
 
-**The Android app that makes a phone or tablet part of a Mars computer.**
+**The Android app that connects your phone or tablet to a Mars computer.**
 
-[Mars](https://github.com/marsian83/mars) is a Linux desktop. The app works only with a computer running it.
+[Mars](https://github.com/marsian83/mars) is a Linux desktop, and you need a computer running it to use this app.
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-f47a4d)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-3ddc84)
@@ -19,122 +19,142 @@ Part of [Mars](https://github.com/marsian83/mars) · Website at [getmars.dev](ht
 
 ## What it does
 
-- **Files.** Send files either way, from the phone's share sheet or by dropping them on the phone's icon in Mars's top bar.
-- **Clipboard.** Copy text or a picture on the computer and paste it on the phone. The other way takes one tap on **Send clipboard**, because Android lets no app read the clipboard in the background. Copies a password manager marks as secret are never sent.
-- **Notifications.** The phone's notifications show on the computer, grouped by app, and you can reply from there.
-- **Calls.** Answer the phone's calls on the computer, or place one, with the sound on either. The sound travels over ordinary Bluetooth, so for that the two have to be paired over Bluetooth as well.
-- **Music.** Whatever plays on the computer shows on the phone with its controls and album art.
-- **Sound.** The phone's speaker becomes one more output of the computer, and its microphone one more input.
-- **Camera.** The phone's front or back camera works as a webcam in any app.
-- **Second screen.** A phone or tablet becomes one more screen, with touch and pen.
-- **Pointer.** Move the pointer past the edge of the screen and the keyboard and mouse carry on onto the tablet.
+- **Files.** Share a file to the computer from any app, or drop one on the phone's icon in Mars's top bar to send it the other way.
+- **Clipboard.** Whatever you copy on the computer, text or a picture, is ready to paste on the phone. Going the other way you have to tap **Send clipboard**, since Android doesn't let apps read the clipboard in the background.
+- **Notifications.** Your phone's notifications show up on the computer, and you can reply to them there.
+- **Calls.** Answer the phone or call someone from the computer. To answer there, or to hear the call there, the two also have to be paired over normal Bluetooth, because that's how the sound gets across.
+- **Music.** See what's playing on the computer from your phone, and control it.
+- **Sound.** Use the phone as a speaker or a microphone for the computer.
+- **Camera.** Use the phone's front or back camera as a webcam in any app.
+- **Second screen.** Use a phone or tablet as an extra screen, with touch and pen.
+- **Pointer.** Push the pointer past the edge of your screen and it lands on the tablet, and the keyboard follows it.
 
 ## Privacy
 
-- **No server in between.** The phone and the computer talk directly to each other.
-- **Encrypted every way.** Cable, Wi-Fi and Bluetooth links all use the same encryption, with fresh keys each time.
-- **Quiet on the network.** What it broadcasts to find your devices looks like random bytes, and strangers get no answer.
-- **You confirm each device.** Pairing takes a code from the computer's screen and a yes on the computer.
-- **Secrets stay put.** Copies a password manager marks as secret are never sent.
-- **Scanned on the phone.** The pairing code is read by an open source scanner, with no Google services.
+Your phone and computer talk to each other directly. There's no server involved, and everything
+sent over the link is encrypted, whether it goes over a cable, Wi-Fi or Bluetooth.
 
-Two limits to know about:
+To find each other they do have to send something out, but it looks like random bytes to everyone
+else on the network, and anyone who pokes at it gets no reply. A new phone can only pair by
+scanning a code on the computer's screen, and then you still have to say yes on the computer. The
+app reads that code with an open source scanner, so Google services aren't involved either.
 
-- Call sound travels over ordinary Bluetooth, with Bluetooth's own encryption instead of Mars Link's.
-- The computer's Bluetooth ID and the name of its Wi-Fi Direct network are random-looking and say nothing about it, but they stay the same over time, so a scanner nearby could recognise the computer again.
+If a password manager marks something you copied as secret, it stays where it is.
+
+Two things to be aware of, though. Call sound goes over normal Bluetooth, so it has Bluetooth's
+encryption instead of ours. And while the computer's Bluetooth ID and Wi-Fi Direct name don't say
+anything about it, they also don't change, so someone scanning nearby could tell it's the same
+computer as yesterday.
 
 ## How it connects
 
-A phone and a computer in the same room often can't reach each other: guest Wi-Fi, a router that
-blocks one direction, or no Wi-Fi at all. So Mars Link has four ways to connect. It finds the ones
-that work by itself, and no server is involved in any of them.
+You'd think two devices in the same room could just talk to each other. Often they can't: the phone
+is on the guest Wi-Fi, the router only lets connections through one way, or there's no Wi-Fi at all.
+So there are four ways to connect, and Mars Link works out which ones it can use.
 
-| Way | How it works | What it's for |
+| | How it works | When it's used |
 |---|---|---|
-| **USB cable** | Android's accessory mode. No USB debugging needed. | Used first whenever it's plugged in. The first time, the phone has to be linked another way already. |
-| **Shared network** | TCP over the Wi-Fi or Ethernet network both can reach | Everyday use |
-| **Wi-Fi Direct** | The computer raises its own Wi-Fi group and the phone joins it. Needs Android 13. | No network in common |
-| **Bluetooth LE** | An L2CAP channel, with no Bluetooth pairing needed. Needs Android 12. | Keeps messages and files going until a faster way is up. Too slow for sound, camera or a second screen. |
+| **USB cable** | Android's accessory mode, so you don't need USB debugging | Whenever it's plugged in. The first time, the phone has to be linked some other way already. |
+| **Shared network** | TCP over any Wi-Fi or Ethernet both can reach | Most of the time |
+| **Wi-Fi Direct** | The computer starts its own Wi-Fi network and the phone joins it (Android 13 and up) | When they share no network |
+| **Bluetooth LE** | An L2CAP channel, which doesn't need Bluetooth pairing (Android 12 and up) | Until something faster is up. It's fine for messages and files but too slow for sound, camera or a second screen. |
 
-Encryption and messages are the same on all four, because the core only needs a stream of bytes and
-doesn't care what carries it. Pairing works over all of them except the cable.
+The core just needs a stream of bytes, so everything above that is the same code whichever way
+they're connected. The one exception is pairing, which doesn't work over the cable.
 
 ### Finding each other
 
-- **Beacons.** Each side broadcasts a small encrypted UDP packet that only its paired device can
-  open. It carries no name or ID, its length varies, and its port changes every day. To anyone else
-  on the network it's random bytes, and nothing answers them.
-- **Across subnets.** Broadcasts stop at the router, so linked devices tell each other which subnets
-  they're on. When one goes missing, the other sends its beacon to every address in the subnets it
-  remembers for the network it's on, spread over about a second.
-- **Through a one-way router.** Say the phone is on a guest network that can't open connections to
-  the computer's. The computer's beacon still gets in, the phone's answer passes back as return
-  traffic, and the computer makes the connection. The other way round, the phone makes it.
-- **Over Bluetooth.** While a paired phone is missing, the computer advertises an ID made from its
-  public key, which paired phones scan for. It names nobody, but it stays the same, so a scanner
-  nearby could recognise the computer again. Seeing it, the phone joins the Wi-Fi Direct group, and opens a
-  Bluetooth link if it has no other.
-- **When something changes.** Joining a network, losing a link or a Bluetooth connection coming up
-  starts a new look at once. If nothing is found, the looks get further apart to save battery.
+Both sides broadcast a small encrypted UDP packet, a beacon, that only the paired device can open.
+There's no name or ID in it, the length varies, and the port changes every day.
+
+Broadcasts don't make it past the router, though. So while they're linked, the phone and computer
+tell each other which subnets they're on. If one goes missing, the other sends its beacon to every
+address in the subnets it remembers, which takes about a second.
+
+The fun case is a router that only lets traffic through one way. Say the phone is on a guest network
+that isn't allowed to connect to the computer. The computer's beacon still reaches the phone, and
+the router lets the phone's answer back in because it looks like a reply. Now the computer knows
+where the phone is, and it makes the connection. If it's the computer that's blocked, the phone
+does the same.
+
+If none of that works, there's Bluetooth. The computer advertises an ID that its paired phones know
+to look for. When a phone sees it, it joins the computer's Wi-Fi Direct network, and links over
+Bluetooth if it has nothing else.
+
+All of this starts over right away when you join a network, a link drops or the two connect over
+Bluetooth. Otherwise the tries get further and further apart, to go easy on the battery.
 
 ### Staying linked
 
-- The cable and the network stay linked side by side. Pull the cable and the phone is still there.
-- A file transfer moves with the link. Every chunk carries its position, so plugging in a cable
-  halfway speeds the transfer up, and pulling it out continues over Wi-Fi from the last piece saved.
-- Each link has three queues. Live sound and camera frames go first, then messages, then files and
-  screen frames, so a large file doesn't hold up copied text or a notification.
-- Late sound and screen frames are dropped instead of queued, so a slow moment doesn't turn into lag.
+If you plug in a cable, the Wi-Fi link stays up next to it, so pulling the cable doesn't disconnect
+anything. File transfers switch over too. Plug in halfway through and the rest goes over the cable,
+unplug it and the transfer picks up over Wi-Fi from the last part that was saved.
+
+Live sound and the camera always go first, then messages, then files and screen frames. That way
+sending a huge file doesn't hold up a notification. If sound or a screen frame is running late it
+gets thrown away, because playing it anyway would only put everything after it behind.
 
 ### Pairing and encryption
 
-- The pairing code holds the computer's public key, a one-time secret, its addresses and its Wi-Fi
-  Direct details, so a phone with Android 12 or newer can pair even with no network in
-  common.
-- Pairing and links use the [Noise protocol](https://noiseprotocol.org) with Curve25519,
-  ChaCha20-Poly1305 and BLAKE2s. Pairing is `IKpsk1`: a phone without the code's secret can't even
-  make the computer ask you to confirm. Links are `KKpsk0`: both sides already hold each other's
-  long-term key, so neither is sent.
-- Every link has fresh keys, and network links are renewed every hour.
+The pairing code has the computer's public key, a one-time secret, its addresses, and the name and
+password of its Wi-Fi Direct network. That last part is how a phone can pair with no shared network
+at all, as long as it runs Android 12 or newer.
+
+Both pairing and links use the [Noise protocol](https://noiseprotocol.org) with Curve25519,
+ChaCha20-Poly1305 and BLAKE2s:
+
+- Pairing is `IKpsk1`. Without the secret from the code, a phone can't even get the computer to ask you about it.
+- Links are `KKpsk0`. Each side already has the other's long-term key from pairing, so those are never sent again.
+- Every link gets new session keys, and links over a network are redone every hour.
 
 <details>
-<summary><b>The numbers</b></summary>
+<summary><b>The exact numbers</b></summary>
 <br>
 
 | | |
 |---|---|
-| Beacon | 52 to 116 bytes, XChaCha20-Poly1305, accepted once and within 2 minutes of its time |
+| Beacon | 52 to 116 bytes, XChaCha20-Poly1305. Accepted once, and only within 2 minutes of when it was sent |
 | Ports | 41000 to 41255, open to private addresses only |
-| Beacon port | Derived from the pair's secret and the date, changes at midnight UTC |
-| Looking on the local network | Every 2 s, doubling to 30 s on the computer and 5 min on the phone |
-| Looking in other subnets | Every 2 s, doubling to 5 min. Only private subnets of up to 1022 addresses, at most 8 per network, forgotten after 60 days |
-| Records | Up to 64 KiB each, a message can span several |
-| Dead network link | Noticed within about 40 s, or at once when its network goes away |
+| Beacon port | Worked out from the pair's secret and the date, changes at midnight UTC |
+| Tries on the local network | After 2 s, then doubling up to 30 s on the computer and 5 min on the phone |
+| Tries in other subnets | After 2 s, then doubling up to 5 min. Private subnets of up to 1022 addresses, at most 8 per network, forgotten after 60 days |
+| Records | Up to 64 KiB each. A message can take several |
+| Noticing a dead network link | About 40 s, or right away if the network itself goes |
 
 </details>
 
-The full detail is beside the code: [wire formats and handshakes](https://github.com/marsian83/mars/blob/main/src/mars-link/proto/CONTEXT.md),
+If you want all the details, they're next to the code:
+[wire formats and handshakes](https://github.com/marsian83/mars/blob/main/src/mars-link/proto/CONTEXT.md),
 [discovery and links](https://github.com/marsian83/mars/blob/main/src/mars-link/core/CONTEXT.md),
 and [the cable, Wi-Fi Direct and Bluetooth](https://github.com/marsian83/mars/blob/main/src/mars-link/daemon/CONTEXT.md).
 
 ## Getting the app
 
-There's no store listing and nothing to download. Every Mars computer carries the signed app and hands it to the phone.
+It isn't in any app store, and you don't have to download it. Your Mars computer already has it and
+gives it to the phone.
 
-1. Open **Settings › Phones & Tablets** and choose **Pair a Phone or Tablet**.
-2. If the phone doesn't have the app yet, the computer opens a short-lived setup Wi-Fi network. Scan its code, and a page opens on the phone with the app to install.
-3. Scan the pairing code with the app, and confirm on the computer.
+1. On the computer, open **Settings › Phones & Tablets** and pick **Pair a Phone or Tablet**.
+2. If the phone doesn't have the app yet, the computer starts a temporary Wi-Fi network for it. Scan the code to join, and a page opens where you can install the app.
+3. Scan the pairing code with the app, then confirm on the computer.
 
-Codes last five minutes, so an old photo of one can't be used to pair later. The Wi-Fi Direct password in it doesn't change, but that network leads only to the computer. When Mars updates, the computer brings the app on every linked phone up to date too.
+A code works for five minutes, so nobody can pair with an old photo of it. The Wi-Fi Direct password
+in it stays the same, but all that network leads to is the computer.
+
+After that the app updates itself: when Mars gets a new version, the computer passes it on to your
+linked phones.
 
 ## How it's built
 
-The phone and the computer run the same Rust core. This repository is the Android side: the Kotlin app, which loads that core as a native library. The core and the computer's daemon live in Mars, under [`src/mars-link`](https://github.com/marsian83/mars/tree/main/src/mars-link).
+The phone and the computer run the same Rust core. This repo is the Android half, a Kotlin app that
+loads the core as a native library. The core itself and the computer's side are in the Mars repo,
+under [`src/mars-link`](https://github.com/marsian83/mars/tree/main/src/mars-link).
 
-- Both sides announce which features they speak when a link opens, so an older app with a newer computer, or the other way round, loses a feature instead of breaking.
-- Small messages are JSON. Files, sound, camera and screen frames are binary records beside them.
-- Sound is Opus. Each packet for a phone's speaker says when to play it on that phone's clock, so several devices can play in step.
-- The camera and the second screen are H.264, encoded and decoded in hardware where the device can.
+When they link, each side says which features it knows. An old app with a new computer just misses
+the new features, and nothing breaks.
+
+Small messages are JSON, and files, sound, camera and screen frames are binary. Sound is Opus, and
+every packet for a phone's speaker says when to play it by that phone's clock, which is how several
+devices can play in sync. Camera and screen are H.264, done in hardware where possible.
 
 ## Building
 
@@ -158,20 +178,20 @@ Then:
 ./gradlew assembleDebug
 ```
 
-Every build first compiles the Rust core, then the app. The APK is
-`build/outputs/apk/debug/mars-link-debug.apk`. It runs on 64-bit ARM devices with Android 11 or
-newer, so an x86 emulator won't start it.
+This builds the Rust core first and then the app, and puts the APK at
+`build/outputs/apk/debug/mars-link-debug.apk`. You need a 64-bit ARM device with Android 11 or
+newer to run it. An x86 emulator won't work.
 
-A debug build needs no key. A release build (`assembleRelease`) is signed, and needs
-`MARS_LINK_SIGNING` set to the folder that holds the release key.
+Debug builds don't need a key. Release builds (`assembleRelease`) are signed, so point
+`MARS_LINK_SIGNING` at the folder with the release key.
 
-Before sending a change, run `tools/check`: it runs the unit tests and Android lint, and fails on
-any code comment, because the code rules allow none. It finds the SDK through `MARS_LINK_SDK`
-(default `~/Android/Sdk`). [AGENTS.md](AGENTS.md) has the code rules and [CONTEXT.md](CONTEXT.md)
-the map.
+Run `tools/check` before you send a change. It runs the unit tests and Android lint, and it also
+fails if it finds a code comment, since we don't use them here. It looks for the SDK in
+`~/Android/Sdk` unless you set `MARS_LINK_SDK`. The code rules are in [AGENTS.md](AGENTS.md), and
+[CONTEXT.md](CONTEXT.md) shows where everything is.
 
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE). The Gradle wrapper is Apache-2.0, see [LICENSES](LICENSES).
 
-Mars Link started as a fork of [KDE Connect for Android](https://invent.kde.org/network/kdeconnect-android). The files that still hold its code carry their authors' copyright lines.
+Mars Link started as a fork of [KDE Connect for Android](https://invent.kde.org/network/kdeconnect-android). Files that still have its code keep their authors' copyright lines.

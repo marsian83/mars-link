@@ -87,7 +87,7 @@ object DirectGroup {
     fun join(group: Group) {
         val manager = p2p ?: return
         val channel = channel ?: return
-        if (!mayJoin() || joinBackoff.waits(SystemClock.elapsedRealtime())) return
+        if (!mayJoin() || joinBackoff.waits(group.name, SystemClock.elapsedRealtime())) return
         val asked = runCatching {
             manager.requestGroupInfo(channel) { info ->
                 val name = info?.networkName.orEmpty()
@@ -174,7 +174,7 @@ object DirectGroup {
 
             override fun onFailure(reason: Int) {
                 LinkLog.add("p2p", "joining ${group.name} failed ($why): ${reason(reason)}")
-                joinBackoff.failed(SystemClock.elapsedRealtime())
+                joinBackoff.failed(group.name, SystemClock.elapsedRealtime())
             }
         })
     }

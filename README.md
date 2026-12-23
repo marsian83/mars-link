@@ -13,7 +13,7 @@
 
 Part of [Mars](https://github.com/marsian83/mars) · Website at [getmars.dev](https://getmars.dev)
 
-[What it does](#what-it-does) · [How it connects](#how-it-connects) · [Getting the app](#getting-the-app) · [How it's built](#how-its-built) · [Building](#building) · [License](#license)
+[What it does](#what-it-does) · [Privacy](#privacy) · [How it connects](#how-it-connects) · [Getting the app](#getting-the-app) · [How it's built](#how-its-built) · [Building](#building) · [License](#license)
 
 </div>
 
@@ -28,6 +28,21 @@ Part of [Mars](https://github.com/marsian83/mars) · Website at [getmars.dev](ht
 - **Camera.** The phone's front or back camera works as a webcam in any app.
 - **Second screen.** A phone or tablet becomes one more screen, with touch and pen.
 - **Pointer.** Move the pointer past the edge of the screen and the keyboard and mouse carry on onto the tablet.
+
+## Privacy
+
+- **No server in between.** The phone and the computer talk directly to each other.
+- **Encrypted every way.** Cable, Wi-Fi and Bluetooth links all use the same encryption, with fresh keys each time.
+- **Quiet on the network.** What it broadcasts to find your devices looks like random bytes, and strangers get no answer.
+- **You confirm each device.** Pairing takes a code from the computer's screen and a yes on the computer.
+- **Secrets stay put.** Copies a password manager marks as secret are never sent.
+- **Scanned on the phone.** The pairing code is read by an open source scanner, with no Google services.
+
+Three limits to know about:
+
+- Call sound travels over ordinary Bluetooth, with Bluetooth's own encryption instead of Mars Link's.
+- The computer's Bluetooth ID stays the same over time, so a scanner nearby could recognise it again.
+- The Wi-Fi Direct network's name includes the computer's hostname, and anyone in range can see it while that network is up.
 
 ## How it connects
 

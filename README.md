@@ -64,6 +64,8 @@ they're connected. The one exception is pairing, which doesn't work over the cab
 
 ### Finding each other
 
+<img src="docs/images/finding-each-other.svg" width="896" alt="Four ways to find each other. On the same network both sides broadcast a beacon. In another subnet the computer tries every address in the subnets it remembers. Through a one-way router the computer's beacon gets in, the phone's answer comes back as a reply, and the computer connects. With no network in common the phone sees the computer's Bluetooth ID and joins its Wi-Fi Direct network.">
+
 Both sides broadcast a small encrypted UDP packet, a beacon, that only the paired device can open.
 There's no name or ID in it, the length varies, and the port changes every day.
 
@@ -95,6 +97,8 @@ sending a huge file doesn't hold up a notification. If sound or a screen frame i
 gets thrown away, because playing it anyway would only put everything after it behind.
 
 ### Pairing and encryption
+
+<img src="docs/images/pairing-and-encryption.svg" width="896" alt="Pairing happens once: the phone scans the code, sends its own key sealed with the code's secret, you say yes on the computer, and both end up with each other's public key and a shared secret. Every link after that starts with a handshake, gets new keys, and encrypts everything over cable, Wi-Fi or Bluetooth.">
 
 The pairing code has the computer's public key, a one-time secret, its addresses, and the name and
 password of its Wi-Fi Direct network. That last part is how a phone can pair with no shared network

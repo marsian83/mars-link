@@ -38,11 +38,10 @@ Part of [Mars](https://github.com/marsian83/mars) · Website at [getmars.dev](ht
 - **Secrets stay put.** Copies a password manager marks as secret are never sent.
 - **Scanned on the phone.** The pairing code is read by an open source scanner, with no Google services.
 
-Three limits to know about:
+Two limits to know about:
 
 - Call sound travels over ordinary Bluetooth, with Bluetooth's own encryption instead of Mars Link's.
-- The computer's Bluetooth ID stays the same over time, so a scanner nearby could recognise it again.
-- The Wi-Fi Direct network's name includes the computer's hostname, and anyone in range can see it while that network is up.
+- The computer's Bluetooth ID and the name of its Wi-Fi Direct network are random-looking and say nothing about it, but they stay the same over time, so a scanner nearby could recognise the computer again.
 
 ## How it connects
 

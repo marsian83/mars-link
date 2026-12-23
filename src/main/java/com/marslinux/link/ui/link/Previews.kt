@@ -13,7 +13,7 @@ import com.marslinux.link.backends.mars.Laptop
 import com.marslinux.link.backends.mars.clipboard.Clip
 
 private val marstop = Laptop("marstop-key", "marstop", "cable", "", null)
-private val riyabook = Laptop("riyabook-key", "riyabook", null, "", null)
+private val bobbook = Laptop("bobbook-key", "bobbook", null, "", null)
 private val noSwitches = Switches(can = { _, _ -> true }, allow = { _, _, _ -> })
 
 @Preview(name = "Welcome", widthDp = 400, heightDp = 860)
@@ -32,13 +32,13 @@ fun HomePreview() = LinkTheme {
 @Preview(name = "Home, not nearby", widthDp = 400, heightDp = 860)
 @Composable
 fun HomeApartPreview() = LinkTheme {
-    HomeScreen(listOf(riyabook), riyabook, Clip.Empty, emptyMap(), {}, {}, {}, {}, {})
+    HomeScreen(listOf(bobbook), bobbook, Clip.Empty, emptyMap(), {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Home, two laptops", widthDp = 400, heightDp = 860)
 @Composable
 fun HomeTwoPreview() = LinkTheme {
-    HomeScreen(listOf(marstop, riyabook), marstop, Clip.Hidden, mapOf(riyabook.key to Look.Looking), {}, {}, {}, {}, {})
+    HomeScreen(listOf(marstop, bobbook), marstop, Clip.Hidden, mapOf(bobbook.key to Look.Looking), {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Settings", widthDp = 400, heightDp = 860)
